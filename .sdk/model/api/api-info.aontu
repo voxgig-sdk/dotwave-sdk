@@ -1,0 +1,33 @@
+# API Information
+
+
+main: {
+  kit: {
+    info: {
+      credential: {
+        none: 1
+        optional: 0
+        required: 12
+        unspecified: 0
+      }
+      description: "The .wave API, in public beta: the session-based interface to hosted continuous models. `live` sessions are full-duplex conversations with `nemotron-voicechat`, and `transcription` sessions stream speech-to-text with `nemotron-asr-streaming`. Authenticate with the project's API key, `Authorization: Bearer wk_…`. Create API keys in the console. New accounts start with $10 of credit; no card required."
+      security: {
+        in: "header"
+        name: "x-api-key"
+        prefix: ""
+        scheme: "apikey"
+        type: "apiKey"
+      }
+      servers: [
+        {
+          url: "https://api.dotwave.ai"
+        }
+      ]
+      summary: "The .wave API, in public beta: the session-based interface to hosted continuous models."
+      title: ".wave Live API"
+      version: "v1"
+      website: "https://dotwave.ai"
+    }
+  }
+}
+

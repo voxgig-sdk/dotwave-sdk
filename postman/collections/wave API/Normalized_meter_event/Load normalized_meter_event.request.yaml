@@ -1,0 +1,18 @@
+$kind: http-request
+id: "7776f567-5d13-580e-a11d-0955e94b21e3"
+description: |-
+  The `load` operation of **normalized_meter_event**.
+
+  SDK: `client.NormalizedMeterEvent().load()`
+url: "{{base}}/v1/usage/normalized-meter-events"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: from
+    value: ""
+    disabled: true
+  - key: to
+    value: ""
+    disabled: true
+order: 1000

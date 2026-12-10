@@ -1,0 +1,52 @@
+{
+  "existing": {
+    "project": {
+      "PROJECT00": {
+        "account_id": "ACCOUNT01",
+        "current_month_spend_usd": 71,
+        "enabled_models": [],
+        "id": "PROJECT00",
+        "limits": {},
+        "name": "s4b",
+        "object": "s4c"
+      },
+      "PROJECT01": {
+        "account_id": "ACCOUNT01",
+        "current_month_spend_usd": 141,
+        "enabled_models": [],
+        "id": "PROJECT01",
+        "limits": {},
+        "name": "s91",
+        "object": "s92"
+      },
+      "PROJECT02": {
+        "account_id": "ACCOUNT01",
+        "current_month_spend_usd": 211,
+        "enabled_models": [],
+        "id": "PROJECT02",
+        "limits": {},
+        "name": "sd7",
+        "object": "sd8"
+      }
+    }
+  },
+  "new": {
+    "project": {
+      "project_ref01": {
+        "account_id": "ACCOUNT01",
+        "current_month_spend_usd": 281,
+        "enabled_models": [],
+        "limits": {},
+        "name": "s11d",
+        "object": "s11e"
+      }
+    }
+  },
+  "requests": {
+    "GET /v1/project": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

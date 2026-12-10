@@ -1,0 +1,169 @@
+
+
+import Path from 'node:path'
+import * as Fs from 'node:fs'
+import { createHash } from 'node:crypto'
+
+import { test, describe, afterEach } from 'node:test'
+import assert from 'node:assert'
+import { createLiveTransport } from '../../live-runner'
+import { runLiveEntity } from '../../live-entity'
+
+
+import { DotwaveSDK, BaseFeature, config, stdutil } from '../../..'
+
+import {
+  envOverride,
+  fileContent,
+  liveClientOptions,
+  liveDelay,
+  loadEnvLocal,
+  makeCtrl,
+  makeMatch,
+  makeReqdata,
+  makeStepData,
+  makeValid,
+  maybeSkipControl,
+} from '../../utility'
+
+
+loadEnvLocal(__dirname + '/../../../../.env.local')
+
+
+describe('ClientSecretEntity', async () => {
+
+  // Per-test live pacing. Delay is read from sdk-test-control.json's
+  // `test.live.delayMs`; only sleeps when DOTWAVE_TEST_LIVE=TRUE.
+  afterEach(liveDelay('DOTWAVE_TEST_LIVE'))
+
+  test('instance', async () => {
+    const testsdk = DotwaveSDK.test()
+    const ent = testsdk.ClientSecret()
+    assert(null != ent)
+  })
+
+
+
+
+  test('basic', async (t) => {
+
+    const live = 'TRUE' === process.env.DOTWAVE_TEST_LIVE
+    for (const op of ['create']) {
+      if (!live && maybeSkipControl(t, 'entityOp', 'client_secret.' + op, live)) return
+    }
+
+    
+    const setup = basicSetup()
+    if (setup.live) {
+      return runLiveEntity(setup, {"active":true,"alias":{"field":{}},"fields":{"expires_after":{"a":true,"h":"Expires After","n":"expires_after","r":false,"t":"`$OBJECT`","key$":"expires_after","index$":0},"expires_at":{"a":true,"h":"Expires At","n":"expires_at","r":true,"t":"`$INTEGER`","key$":"expires_at","index$":1},"metadata":{"a":true,"h":"Metadata","n":"metadata","r":false,"t":"`$OBJECT`","key$":"metadata","index$":2},"session":{"a":true,"h":"Session","n":"session","op":{"create":{"req":false,"type":"`$OBJECT`"}},"r":true,"t":"`$OBJECT`","key$":"session","index$":3},"value":{"a":true,"h":"Value","n":"value","r":true,"t":"`$STRING`","key$":"value","index$":4}},"name":"client_secret","op":{"create":{"input":"data","name":"create","points":[{"a":true,"bf":["expires_after","metadata","session"],"co":{"id":"POST /v1/live/client_secrets","source":"openapi3","version":2},"cr":"required","g":{"header":[{"a":true,"explode":false,"k":"header","n":"x_api_key","or":"x-api-key","r":false,"style":"simple","t":"`$ANY`","index$":0}]},"k":"http","m":"POST","o":"/v1/live/client_secrets","q":{},"r":{},"rs":{"kind":"json","media":"application/json"},"s":[{"lit":"v1"},{"lit":"live"},{"lit":"client_secrets"}],"t":{"req":{"expires_after":"`reqdata.expires_after`","metadata":"`reqdata.metadata`","session":"`reqdata.session`"},"res":"`body`"},"index$":0},{"a":true,"bf":["expires_after","metadata","session"],"co":{"id":"POST /v1/realtime/client_secrets","source":"openapi3","version":2},"cr":"required","g":{"header":[{"a":true,"explode":false,"k":"header","n":"x_api_key","or":"x-api-key","r":false,"style":"simple","t":"`$ANY`","index$":0}]},"k":"http","m":"POST","o":"/v1/realtime/client_secrets","q":{"$action":"realtime"},"r":{},"rs":{"kind":"json","media":"application/json"},"s":[{"lit":"v1"},{"lit":"realtime"},{"lit":"client_secrets"}],"t":{"req":{"expires_after":"`reqdata.expires_after`","metadata":"`reqdata.metadata`","session":"`reqdata.session`"},"res":"`body`"},"index$":1}],"key$":"create"}},"relations":{"ancestors":[]},"key$":"client_secret","fact":{"desc":{"cell":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","code":"`A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.`","codecell":"`A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.`","flat":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","inline":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","label":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","link":"A%20short-lived%20credential%20that%20opens%20one%20session,%20so%20a%20browser%20never%20holds%20the%20API%20key:%20make%20one%20for%20a%20Live%20session,%20or%20with%20the%20realtime%20action%20one%20for%20a%20streaming%20transcription%20session.","raw":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","text":"A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.","vendor":false}},"name__orig":"client_secret","Name":"ClientSecret","name_":"client_secret","name-":"client-secret","NAME":"CLIENT_SECRET","index$":0}, {"active":true,"entity":"client_secret","key$":"BasicClientSecretFlow","kind":"basic","name":"BasicClientSecretFlow","param":{},"step":[{"a":true,"d":{},"i":{"ref":"client_secret_ref01"},"m":{},"o":"create","s":[],"v":[],"index$":0}]}, 'ClientSecret', {"POST /v1/live/client_secrets":{"protocol":"http","requestBody":{"content":{"application/json":{"schema":{"additionalProperties":false,"properties":{"expires_after":{"additionalProperties":false,"properties":{"anchor":{"const":"created_at","default":"created_at","title":"Anchor","type":"string"},"seconds":{"default":60,"maximum":600,"minimum":1,"title":"Seconds","type":"integer"}},"title":"ExpiresAfterRequest","type":"object","x-ref":"#/components/schemas/ExpiresAfterRequest","key$":"expires_after"},"metadata":{"additionalProperties":{"type":"string"},"title":"Metadata","type":"object","key$":"metadata"},"session":{"additionalProperties":false,"properties":{"audio":{"additionalProperties":false,"properties":{"input":{}},"title":"AudioRequest","type":"object","x-ref":"#/components/schemas/AudioRequest"},"idle_timeout_ms":{"anyOf":[{},{}],"description":"Close a transcription session after this much time without audio. Defaults to 30,000 ms.","title":"Idle Timeout Ms"},"include_frame_events":{"default":false,"description":"Include detailed transcription frame and input timing events. Off by default.","title":"Include Frame Events","type":"boolean"},"ingress":{"additionalProperties":false,"properties":{"hold_frames":{}},"title":"IngressRequest","type":"object","x-ref":"#/components/schemas/IngressRequest"},"model":{"anyOf":[{},{}],"description":"The model to open: `nemotron-voicechat` for a `live` session, `nemotron-asr-streaming` for a `transcription` session. Omitted, the session kind's model.","examples":["nemotron-voicechat","nemotron-asr-streaming"],"title":"Model"},"type":{"default":"live","description":"The session kind: `live`, a full-duplex conversation with `nemotron-voicechat`, or `transcription`, streaming speech-to-text with `nemotron-asr-streaming`. `POST /v1/realtime/client_secrets` always opens a `transcription` session.","enum":["live","transcription"],"title":"Type","type":"string"}},"title":"RequestedSession","type":"object","x-ref":"#/components/schemas/RequestedSession","key$":"session"}},"title":"ClientSecretRequest","type":"object","x-ref":"#/components/schemas/ClientSecretRequest"}}},"required":true},"parameters":[{"description":"The same API key, in place of the Authorization header.","in":"header","name":"x-api-key","required":false,"schema":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"The same API key, in place of the Authorization header.","title":"X-Api-Key"},"index$":0}]},"POST /v1/realtime/client_secrets":{"protocol":"http","requestBody":{"content":{"application/json":{"schema":{"additionalProperties":false,"properties":{"expires_after":{"additionalProperties":false,"properties":{"anchor":{"const":"created_at","default":"created_at","title":"Anchor","type":"string"},"seconds":{"default":60,"maximum":600,"minimum":1,"title":"Seconds","type":"integer"}},"title":"ExpiresAfterRequest","type":"object","x-ref":"#/components/schemas/ExpiresAfterRequest","key$":"expires_after"},"metadata":{"additionalProperties":{"type":"string"},"title":"Metadata","type":"object","key$":"metadata"},"session":{"additionalProperties":false,"properties":{"audio":{"additionalProperties":false,"properties":{"input":{}},"title":"AudioRequest","type":"object","x-ref":"#/components/schemas/AudioRequest"},"idle_timeout_ms":{"anyOf":[{},{}],"description":"Close a transcription session after this much time without audio. Defaults to 30,000 ms.","title":"Idle Timeout Ms"},"include_frame_events":{"default":false,"description":"Include detailed transcription frame and input timing events. Off by default.","title":"Include Frame Events","type":"boolean"},"ingress":{"additionalProperties":false,"properties":{"hold_frames":{}},"title":"IngressRequest","type":"object","x-ref":"#/components/schemas/IngressRequest"},"model":{"anyOf":[{},{}],"description":"The model to open: `nemotron-voicechat` for a `live` session, `nemotron-asr-streaming` for a `transcription` session. Omitted, the session kind's model.","examples":["nemotron-voicechat","nemotron-asr-streaming"],"title":"Model"},"type":{"default":"live","description":"The session kind: `live`, a full-duplex conversation with `nemotron-voicechat`, or `transcription`, streaming speech-to-text with `nemotron-asr-streaming`. `POST /v1/realtime/client_secrets` always opens a `transcription` session.","enum":["live","transcription"],"title":"Type","type":"string"}},"title":"RequestedSession","type":"object","x-ref":"#/components/schemas/RequestedSession","key$":"session"}},"title":"ClientSecretRequest","type":"object","x-ref":"#/components/schemas/ClientSecretRequest"}}},"required":true},"parameters":[{"description":"The same API key, in place of the Authorization header.","in":"header","name":"x-api-key","required":false,"schema":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"The same API key, in place of the Authorization header.","title":"X-Api-Key"},"index$":0}]}}, { strict: LIVE_STRICT, t }, 'TRUE' === process.env.VOXGIG_GETONLY_GUARD ? {"client_secret.create.0":"GET-only live run: needs POST /v1/live/client_secrets"} : {})
+    }
+    const client = setup.client
+    const struct = setup.struct
+
+    const isempty = struct.isempty
+    const select = struct.select
+
+
+    // CREATE
+    const client_secret_ref01_ent = client.ClientSecret()
+    let client_secret_ref01_data = setup.data.new.client_secret['client_secret_ref01']
+
+    client_secret_ref01_data = (await client_secret_ref01_ent.create(client_secret_ref01_data)).data()
+    assert(null != client_secret_ref01_data)
+
+
+  })
+
+  // <[SLOT:file]>
+})
+
+
+
+// main.kit.test.live.strict is true (the default is true): a live
+// request that fails, or a live test missing an input it needs,
+// fails the test.
+// An account with no record for a test to read skips it either way.
+const LIVE_STRICT = true
+
+function basicSetup(extra?: any) {
+  // TODO: fix test def options
+  const options: any = {} // null
+
+  // TODO: needs test utility to resolve path
+  const entityDataFile =
+    Path.resolve(__dirname, 
+      '../../../../.sdk/test/entity/client_secret/ClientSecretTestData.json')
+
+  // TODO: file ready util needed?
+  const entityDataSource = Fs.readFileSync(entityDataFile).toString('utf8')
+
+  // TODO: need a xlang JSON parse utility in voxgig/struct with better error msgs
+  const entityData = JSON.parse(entityDataSource)
+
+  options.entity = entityData.existing
+
+  let client = DotwaveSDK.test(options, extra)
+  const struct = client.utility().struct
+  const merge = struct.merge
+  const transform = struct.transform
+
+  let idmap = transform(
+    ['client_secret01','client_secret02','client_secret03'],
+    {
+      '`$PACK`': ['', {
+        '`$KEY`': '`$COPY`',
+        '`$VAL`': ['`$FORMAT`', 'upper', '`$COPY`']
+      }]
+    })
+
+  const env = envOverride({
+    'DOTWAVE_TEST_CLIENT_SECRET_ENTID': idmap,
+    'DOTWAVE_TEST_LIVE': 'FALSE',
+    'DOTWAVE_TEST_EXPLAIN': 'FALSE',
+    'DOTWAVE_APIKEY': '',
+  })
+
+  idmap = env['DOTWAVE_TEST_CLIENT_SECRET_ENTID']
+
+  const live = 'TRUE' === env.DOTWAVE_TEST_LIVE
+
+  const transport = createLiveTransport()
+  if (live) {
+    const rawIds = process.env['DOTWAVE_TEST_CLIENT_SECRET_ENTID']
+    idmap = rawIds && rawIds.trim() ? JSON.parse(rawIds) : {}
+    if (!idmap || Array.isArray(idmap) || typeof idmap !== 'object') {
+      throw new Error('Live ENTID must be a JSON object')
+    }
+    client = new DotwaveSDK(merge([
+      // FIRST, so the generated fields below win: sdk-test-control.json's
+      // test.client.options adds to the live client, it does not redirect it.
+      liveClientOptions(),
+      {
+        apikey: env.DOTWAVE_APIKEY,
+      },
+      // 'extra || {}', not a bare 'extra': struct.merge returns UNDEFINED when the
+      // last entry is undefined, and basicSetup is normally called with no
+      // argument at all - so a bare 'extra' silently discarded the apikey
+      // and server values above and handed the SDK undefined. Harmless
+      // while there was nothing in that object; not harmless now.
+      extra || {},
+      { system: { fetch: transport.fetch } }
+    ]))
+  }
+
+  const setup = {
+    idmap,
+    env,
+    options,
+    client,
+    struct,
+    data: entityData,
+    explain: 'TRUE' === env.DOTWAVE_TEST_EXPLAIN,
+    live,
+    transport,
+    now: Date.now(),
+  }
+
+  return setup
+}
+  

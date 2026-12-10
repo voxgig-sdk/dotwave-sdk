@@ -1,0 +1,336 @@
+# Entity: session
+
+main: kit: entity: session: {
+
+  alias: field: {}
+
+  fields: {
+    admitted_at: {
+      h: "Admitted At"
+      n: "admitted_at"
+      r: true
+      t: "`$ANY`"
+    }
+    close_reason: {
+      h: "Close Reason"
+      n: "close_reason"
+      r: true
+      t: "`$ANY`"
+    }
+    closed_at: {
+      h: "Closed At"
+      n: "closed_at"
+      r: true
+      t: "`$ANY`"
+    }
+    configuration: {
+      h: "Configuration"
+      n: "configuration"
+      r: true
+      t: "`$OBJECT`"
+    }
+    connected_at: {
+      h: "Connected At"
+      n: "connected_at"
+      r: true
+      t: "`$ANY`"
+    }
+    created_at: {
+      h: "Created At"
+      n: "created_at"
+      r: true
+      t: "`$INTEGER`"
+    }
+    expires_at: {
+      h: "Expires At"
+      n: "expires_at"
+      r: true
+      t: "`$INTEGER`"
+    }
+    id: {
+      h: "Id"
+      n: "id"
+      r: true
+      t: "`$STRING`"
+    }
+    metadata: {
+      h: "Metadata"
+      n: "metadata"
+      r: true
+      t: "`$OBJECT`"
+    }
+    model: {
+      h: "Model"
+      n: "model"
+      r: true
+      t: "`$STRING`"
+    }
+    object: {
+      h: "Object"
+      n: "object"
+      r: true
+      t: "`$STRING`"
+    }
+    pool: {
+      h: "Pool"
+      n: "pool"
+      r: true
+      t: "`$STRING`"
+    }
+    project_id: {
+      h: "Project Id"
+      n: "project_id"
+      r: true
+      t: "`$STRING`"
+    }
+    region: {
+      h: "Region"
+      n: "region"
+      r: true
+      t: "`$STRING`"
+    }
+    status: {
+      h: "Status"
+      n: "status"
+      r: true
+      t: "`$STRING`"
+    }
+    usage: {
+      h: "Usage"
+      n: "usage"
+      r: true
+      t: "`$OBJECT`"
+      union: {
+        branches: 2
+        count: 1
+        depth: 1
+      }
+    }
+  }
+
+  id: {
+    field: "id"
+    name: "id"
+  }
+
+  name: "session"
+  op: {
+    list: {
+      name: "list"
+      points: [
+        {
+          co: {
+            id: "GET /v1/sessions"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            query: [
+              {
+                explode: true
+                k: "query"
+                n: "cursor"
+                or: "cursor"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "from"
+                or: "from"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "status"
+                or: "status"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "to"
+                or: "to"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/sessions"
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "sessions"
+            }
+          ]
+          t: {
+            page: {
+              cursor: "`body.next_cursor`"
+              more: "`body.has_more`"
+            }
+            req: "`reqdata`"
+            res: "`body.data`"
+          }
+        }
+      ]
+    }
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /v1/sessions/{session_id}"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            params: [
+              {
+                k: "param"
+                n: "id"
+                or: "session_id"
+                r: true
+                t: "`$STRING`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/sessions/{session_id}"
+          q: {
+            exist: [
+              "id"
+            ]
+          }
+          r: {
+            param: {
+              session_id: "id"
+            }
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "sessions"
+            }
+            {
+              var: "id"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+    remove: {
+      name: "remove"
+      points: [
+        {
+          co: {
+            id: "DELETE /v1/sessions/{session_id}"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            params: [
+              {
+                k: "param"
+                n: "id"
+                or: "session_id"
+                r: true
+                t: "`$STRING`"
+              }
+            ]
+          }
+          m: "DELETE"
+          o: "/v1/sessions/{session_id}"
+          q: {
+            exist: [
+              "id"
+            ]
+          }
+          r: {
+            param: {
+              session_id: "id"
+            }
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "sessions"
+            }
+            {
+              var: "id"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+
+
+}

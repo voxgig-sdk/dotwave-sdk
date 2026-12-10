@@ -1,0 +1,13 @@
+$kind: collection
+id: "6fba6601-371f-56fe-9c89-30e38b837357"
+description: |-
+  The project's usage totals and cost, grouped by day or by model: list them, or take the raw export and the LLM usage through the export and llm actions.
+
+  The **usage** entity. Its requests address one record by `{{usage_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+  | `cost_usd` | number | yes |  |
+  | `key` | string | yes |  |
+  | `usage` | object | yes |  |
+order: 8000

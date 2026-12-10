@@ -1,0 +1,1148 @@
+<?php
+
+// Dotwave SDK feature corpus test
+//
+// Feature behaviour, driven by the SHARED corpus.
+//
+// The same route PrimaryUtilityTest.php takes for the utilities:
+// language-neutral cases in .sdk/test/test.json, executed against THIS
+// generated SDK. The feature is the ordinary class, built by the generated
+// config, installed by the generated constructor, and driven by a real entity
+// operation. Not a miniature of the pipeline, which can only be as right as
+// the miniature.
+//
+// Everything in a case is data. The one piece php writes for itself is
+// turning scripted responses into a fetcher, through the documented
+// `utility.fetcher` override.
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../dotwave_sdk.php';
+
+use PHPUnit\Framework\TestCase;
+
+class FeatureCorpusTest extends TestCase
+{
+    // Features with a corpus section are read from the corpus itself (see
+    // testFeatureCorpus), so a project-authored section - a custom feature
+    // added under .sdk/test/feature/ - runs without editing this file. An
+    // SDK generated without a listed feature still skips, not fails.
+
+    // The standard operation names, in the order the runner prefers them.
+    private const FEATURE_CORPUS_OPS = ['load', 'list', 'create', 'update', 'patch', 'remove'];
+
+    private const DIRECT = ['key' => 'direct', 'accessor' => '', 'entity' => '', 'op' => 'direct'];
+
+    private static function corpus(): array
+    {
+        $path = __DIR__ . '/../../.sdk/test/test.json';
+        $raw = file_get_contents($path);
+        if (false === $raw) {
+            throw new RuntimeException("Failed to load test.json: $path");
+        }
+        return json_decode($raw, true);
+    }
+
+    /**
+     * A scripted transport built from a case's `res` list. Responses are
+     * consumed in order and the last one repeats, so a case that does not care
+     * how many attempts happen need only declare one.
+     *
+     * Returns the shape the real fetcher returns: a [response, err] PAIR, with
+     * the parsed body behind a `json` closure and `body` as the raw string. A
+     * script that only set `body` would look like an empty result, which reads
+     * as a feature defect rather than a mis-shaped script. Each URL it is sent
+     * is kept in `$sent`, the time it was sent in `$at`, and its headers and
+     * body in `$got`; a `cut` response is one whose body stops before its end.
+     */
+    private static function scriptedFetcher($res, ?array &$sent = null, ?array &$at = null,
+        ?array &$got = null): callable
+    {
+        $n = -1;
+        $sent = $sent ?? [];
+        $at = $at ?? [];
+        $got = $got ?? [];
+        return function ($ctx, $fullurl, $fetchdef) use ($res, &$n, &$sent, &$at, &$got) {
+            $n++;
+            $sent[] = $fullurl;
+            $got[] = ['headers' => is_array($fetchdef['headers'] ?? null) ? $fetchdef['headers'] : [],
+                'body' => $fetchdef['body'] ?? null];
+            $at[] = hrtime(true) / 1e6;
+            $spec = [];
+            if (is_array($res) && count($res) > 0) {
+                $i = $n >= count($res) ? count($res) - 1 : $n;
+                $spec = $res[$i] ?? [];
+            }
+
+            // A delay answers that many ms later: this transport cannot be stopped.
+            if (isset($spec['delay'])) {
+                usleep((int)($spec['delay'] * 1000));
+            }
+
+            if (($spec['throw'] ?? null) === true) {
+                return [null, new RuntimeException('scripted transport failure')];
+            }
+
+            $status = isset($spec['status']) ? (int)$spec['status'] : 200;
+            $body = $spec['body'] ?? [];
+
+            if (($spec['cut'] ?? null) === true) {
+                $raw = (string)json_encode($body);
+                return [
+                    [
+                        'status' => $status,
+                        'statusText' => $status < 400 ? 'OK' : 'ERR',
+                        'headers' => (array)($spec['headers'] ?? []),
+                        'json' => function () { return null; },
+                        'body' => substr($raw, 0, intdiv(strlen($raw), 2)),
+                        'unreadable' => true,
+                    ],
+                    null,
+                ];
+            }
+
+            return [
+                [
+                    'status' => $status,
+                    'statusText' => $status < 400 ? 'OK' : 'ERR',
+                    'headers' => (array)($spec['headers'] ?? []),
+                    'json' => function () use ($body) { return $body; },
+                    'body' => json_encode($body),
+                ],
+                null,
+            ];
+        };
+    }
+
+    /**
+     * Build a client the way a caller would.
+     *
+     * The plain constructor, not the test-mode one: the `test` feature is
+     * transport: 'base' and REPLACES the transport, so a client in test mode
+     * would shadow the script.
+     */
+    private static function buildClient(array $kase, ?array &$sent = null, ?array &$at = null,
+        ?array &$got = null)
+    {
+        $sent = $sent ?? [];
+        $at = $at ?? [];
+        $got = $got ?? [];
+        // 'test' here is the OPTION, not the `test` FEATURE. It says "this
+        // client is not live", which is what makes a REQUIRED OpenAPI server
+        // variable resolve to a deterministic test-<name> rather than throw
+        // at construction (see makeOptions). It installs no transport, so the
+        // scripted fetcher still stands - the FEATURE is transport: 'base'
+        // and would shadow it.
+        // A case's `options` are client options beside its features: a
+        // credential, a seam, even `test` itself.
+        $opts = array_merge(['test' => ['active' => true]],
+            is_array($kase['options'] ?? null) ? $kase['options'] : []);
+        $opts['utility'] = ['fetcher' => self::scriptedFetcher($kase['res'] ?? null, $sent, $at, $got)];
+        if (isset($kase['feature'])) {
+            $opts['feature'] = $kase['feature'];
+        }
+        return new DotwaveSDK($opts);
+    }
+
+    /**
+     * Every operation this SDK declares, in a stable order.
+     *
+     * The corpus cannot name an entity - it is shared by SDKs with none in
+     * common - so the runner finds them here. An entity accessor is a
+     * capitalised client method whose result answers get_name().
+     */
+    private static function candidates($client): array
+    {
+        $found = [];
+        foreach (get_class_methods($client) as $m) {
+            if (!preg_match('/^[A-Z]/', $m)) {
+                continue;
+            }
+            try {
+                $ent = $client->$m();
+            } catch (\Throwable $e) {
+                continue;
+            }
+            if (!is_object($ent) || !method_exists($ent, 'get_name')) {
+                continue;
+            }
+            try {
+                $entname = $ent->get_name();
+            } catch (\Throwable $e) {
+                continue;
+            }
+            if (!is_string($entname) || '' === $entname) {
+                continue;
+            }
+            $found[$entname] = [$m, $ent];
+        }
+
+        ksort($found);
+
+        $out = [];
+        foreach ($found as $entname => $pair) {
+            [$accessor, $ent] = $pair;
+            foreach (self::FEATURE_CORPUS_OPS as $opname) {
+                if (method_exists($ent, $opname)) {
+                    $out[] = [
+                        'key' => $entname . '.' . $opname,
+                        'accessor' => $accessor,
+                        'op' => $opname,
+                    ];
+                }
+            }
+        }
+
+        // SAFE OPS FIRST — see the ts harness for the reasoning: the cache
+        // stores only successful GETs, so an SDK whose first usable op is a
+        // `create` (POST) can never satisfy "a hit served from cache costs
+        // nothing".
+        $safe = ['list' => 0, 'load' => 1];
+        usort($out, function ($a, $b) use ($safe) {
+            $ra = $safe[$a['op']] ?? 2;
+            $rb = $safe[$b['op']] ?? 2;
+            return $ra === $rb ? strcmp($a['key'], $b['key']) : $ra - $rb;
+        });
+        return $out;
+    }
+
+    private static function invoke($client, array $op, array $ctrl, array $args = [])
+    {
+        $acc = $op['accessor'];
+        $ent = $client->$acc();
+        $fn = $op['op'];
+        return $ent->$fn($args, $ctrl);
+    }
+
+    private const ITEM_ARGS = ['id' => 'corpus-item'];
+
+    /** A write of one entity (#ITEM) that completes when driven with ITEM_ARGS. */
+    private static function usableItem(string $accessor): ?array
+    {
+        foreach (self::candidates(self::buildClient([])) as $cand) {
+            if ($cand['accessor'] !== $accessor || !in_array($cand['op'], ['update', 'patch', 'remove'], true)) {
+                continue;
+            }
+            try {
+                self::invoke(self::buildClient([]), $cand, [], self::ITEM_ARGS);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            return $cand;
+        }
+        return null;
+    }
+
+    /**
+     * Pick operations by DRIVING them: an op is usable when it completes
+     * against a plain 200 with no feature active. Declared operations are not
+     * all callable with no arguments, and a case failing for that reason would
+     * read as a feature defect.
+     */
+    private static function usableOps(int $want): array
+    {
+        $picked = [];
+        foreach (self::candidates(self::buildClient([])) as $cand) {
+            try {
+                self::invoke(self::buildClient([]), $cand, []);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            $picked[] = $cand;
+            if (count($picked) >= $want) {
+                break;
+            }
+        }
+        return $picked;
+    }
+
+    private const READ_OPS = ['list', 'load'];
+    private const WRITE_OPS = ['create', 'update', 'patch', 'remove'];
+
+    /** A read and a write of one entity (#READ, #WRITE), each driven as usableOps drives an op. */
+    private static function usablePair(): ?array
+    {
+        $found = [];
+        foreach (self::candidates(self::buildClient([])) as $cand) {
+            $role = in_array($cand['op'], self::READ_OPS, true) ? 'read'
+                : (in_array($cand['op'], self::WRITE_OPS, true) ? 'write' : null);
+            if (null === $role || isset($found[$cand['accessor']][$role])) {
+                continue;
+            }
+            try {
+                self::invoke(self::buildClient([]), $cand, []);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            $found[$cand['accessor']][$role] = $cand;
+            if (isset($found[$cand['accessor']]['read'], $found[$cand['accessor']]['write'])) {
+                return $found[$cand['accessor']];
+            }
+        }
+        return null;
+    }
+
+    /** An operation's endpoints, read from the client's config. */
+    private static function pointsOf($client, array $op): array
+    {
+        [$entity, $opname] = explode('.', $op['key'], 2);
+        $node = $client->get_root_ctx()->config;
+        foreach (['entity', $entity, 'op', $opname, 'points'] as $key) {
+            $node = is_array($node) ? ($node[$key] ?? null) : null;
+        }
+        return is_array($node) ? $node : [];
+    }
+
+    private static function actionOf($point): array
+    {
+        $select = is_array($point) && is_array($point['select'] ?? null) ? $point['select'] : [];
+        return [$select['$action'] ?? null, is_array($select['exist'] ?? null) ? $select['exist'] : []];
+    }
+
+    /**
+     * #ACTION and #ACTNAME: an operation with an action every endpoint
+     * carrying it needs a field for, read from the config rather than driven.
+     */
+    private static function usableAction(): ?array
+    {
+        $probe = self::buildClient([]);
+        foreach (self::candidates($probe) as $cand) {
+            $points = self::pointsOf($probe, $cand);
+            foreach ($points as $point) {
+                $name = self::actionOf($point)[0];
+                if (!is_string($name) || '' === $name) {
+                    continue;
+                }
+                $every = true;
+                foreach ($points as $other) {
+                    [$act, $exist] = self::actionOf($other);
+                    if ($act === $name && 0 === count($exist)) {
+                        $every = false;
+                    }
+                }
+                if ($every) {
+                    return [$cand, $name];
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * #ALT and #ACCEPT: an operation whose one endpoint declares a response
+     * type beside its first, driven as usableOps drives an op.
+     */
+    private static function usableAlt(): ?array
+    {
+        $probe = self::buildClient([]);
+        foreach (self::candidates($probe) as $cand) {
+            $points = self::pointsOf($probe, $cand);
+            $alts = 1 === count($points) ? ($points[0]['response']['alternatives'] ?? []) : [];
+            $accept = is_array($alts) && count($alts) > 0 ? ($alts[0]['media'] ?? null) : null;
+            if (!is_string($accept) || '' === $accept) {
+                continue;
+            }
+            try {
+                self::invoke(self::buildClient([]), $cand, []);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            return [$cand, $accept];
+        }
+        return null;
+    }
+
+    /**
+     * Each option written #SINK or #FAILSINK becomes a closure keeping what it
+     * is called with in `$sunk`; #FAILSINK then throws.
+     */
+    private static function sinks($node, array &$sunk)
+    {
+        if ('#SINK' === $node || '#FAILSINK' === $node) {
+            return function ($value) use ($node, &$sunk) {
+                $sunk[] = $value;
+                if ('#FAILSINK' === $node) {
+                    throw new \RuntimeException('corpus sink failure');
+                }
+            };
+        }
+        if (is_array($node)) {
+            $out = [];
+            foreach ($node as $k => $v) {
+                $out[$k] = self::sinks($v, $sunk);
+            }
+            return $out;
+        }
+        return $node;
+    }
+
+    /** A `refused` case builds no client: construction fails, naming the text. */
+    private function refusal(array $kase, string $label): void
+    {
+        $none = [];
+        try {
+            self::buildClient(['feature' => self::sinks($kase['feature'] ?? null, $none),
+                'options' => $kase['options'] ?? null]);
+        } catch (\Throwable $e) {
+            $this->assertStringContainsString($kase['refused'], $e->getMessage(),
+                "$label: refused with \"" . $e->getMessage() . "\", which does not name {$kase['refused']}");
+            return;
+        }
+        $this->fail("$label: the client was built, want it refused naming {$kase['refused']}");
+    }
+
+    /** Read one operation through the entity's stream(); how many it yields. */
+    private static function streamItems($client, array $op, array $ctrl, array $args): int
+    {
+        $acc = $op['accessor'];
+        $items = 0;
+        foreach ($client->$acc()->stream($op['op'], $args, ['ctrl' => $ctrl]) as $_item) {
+            $items++;
+        }
+        return $items;
+    }
+
+    /**
+     * #HMAC: a declared scheme that signs; where the case carries `format`,
+     * one that signs with exactly that compiled format.
+     */
+    private static function signingScheme($client, $format): ?array
+    {
+        foreach ($client->get_root_ctx()->config['schemes'] ?? [] as $s) {
+            if ('hmac' === ($s['kind'] ?? null) && (null === $format || $s['hmac'] == $format)) {
+                return $s;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Each request a case expects, in order: its path, its whole query, the
+     * headers it names, matched in any case and null where one must be
+     * absent, and its body as the text sent. A path is compared without its
+     * leading slash, which an SDK with no base omits.
+     */
+    private function checkSent(array $sent, array $got, array $expect, string $label): void
+    {
+        $this->assertCount(count($expect), $sent, "$label: requests sent: " . implode(' | ', $sent));
+        foreach ($expect as $i => $want) {
+            $url = parse_url($sent[$i]);
+            if (isset($want['path'])) {
+                $this->assertSame(ltrim($want['path'], '/'), ltrim($url['path'] ?? '', '/'),
+                    "$label: request $i path");
+            }
+            if (isset($want['query'])) {
+                $query = [];
+                foreach (explode('&', $url['query'] ?? '') as $pair) {
+                    if ($pair === '') {
+                        continue;
+                    }
+                    $kv = explode('=', $pair, 2);
+                    $query[urldecode($kv[0])] = urldecode($kv[1] ?? '');
+                }
+                ksort($query);
+                $wq = $want['query'];
+                ksort($wq);
+                $this->assertSame($wq, $query, "$label: request $i query");
+            }
+            foreach (is_array($want['headers'] ?? null) ? $want['headers'] : [] as $hname => $hwant) {
+                $have = null;
+                foreach ($got[$i]['headers'] as $k => $v) {
+                    if (strtolower((string)$k) === strtolower((string)$hname)) {
+                        $have = $v;
+                    }
+                }
+                $this->assertSame($hwant, $have, "$label: request $i header $hname");
+            }
+            if (isset($want['body'])) {
+                $this->assertSame($want['body'], $got[$i]['body'], "$label: request $i body");
+            }
+        }
+    }
+
+    /**
+     * One step: it may wait, may add request headers, may cancel its call
+     * `cancel` ms after it starts, and may pass `args` as the first argument.
+     * A `stream` step reads the operation through stream(), and `items` is
+     * how many it yields. The call must settle `within` ms of its start.
+     */
+    private static function step($client, array $op, array $step, array $ctrl)
+    {
+        if (isset($step['wait'])) {
+            usleep((int)($step['wait'] * 1000));
+        }
+        $started = microtime(true);
+        if (isset($step['cancel'])) {
+            $deadline = $started + $step['cancel'] / 1000.0;
+            $ctrl['signal'] = fn () => microtime(true) >= $deadline;
+        }
+        try {
+            return self::stepCall($client, $op, $step, $ctrl);
+        } finally {
+            $took = (int)round((microtime(true) - $started) * 1000);
+            if (isset($step['within']) && $took > $step['within']) {
+                throw new \RuntimeException(
+                    "{$op['key']}: settled after $took ms, want within {$step['within']} ms");
+            }
+        }
+    }
+
+    private static function stepCall($client, array $op, array $step, array $ctrl)
+    {
+        // A `direct` step is a raw request, which fails unless it answers 2xx.
+        if (isset($step['direct'])) {
+            $res = $client->direct(array_merge($step['direct'], ['ctrl' => $ctrl]));
+            if (true !== ($res['ok'] ?? null)) {
+                throw $res['err'] ?? new \RuntimeException('direct: ' . ($res['status'] ?? ''));
+            }
+            return $res;
+        }
+        $args = is_array($step['args'] ?? null) ? $step['args'] : [];
+        if (($step['stream'] ?? null) === true) {
+            $items = self::streamItems($client, $op, $ctrl, $args);
+            if (isset($step['items']) && $items !== $step['items']) {
+                throw new \PHPUnit\Framework\AssertionFailedError(
+                    "{$op['key']}: streamed $items item(s), want {$step['items']}");
+            }
+            return $items;
+        }
+        if (!isset($step['headers'])) {
+            return self::invoke($client, $op, $ctrl, $args);
+        }
+        $prior = $client->options;
+        $client->options['headers'] = array_merge($prior['headers'] ?? [], $step['headers']);
+        try {
+            return self::invoke($client, $op, $ctrl, $args);
+        } finally {
+            $client->options = $prior;
+        }
+    }
+
+    /** Replace #OPn throughout a case, keys included. */
+    /**
+     * A step with `together: N` is N calls. PHP runs one call at a time, so
+     * they go in turn; each call's throwable, or null, is returned.
+     */
+    private static function calls($client, array $op, array $step, array $ctrl): array
+    {
+        $errs = [];
+        for ($i = 0; $i < (int)($step['together'] ?? 1); $i++) {
+            try {
+                self::step($client, $op, $step, $ctrl);
+                $errs[] = null;
+            } catch (\Throwable $err) {
+                $errs[] = $err;
+            }
+        }
+        return $errs;
+    }
+
+    /** The most requests seen in any window of `ms`. */
+    private static function busiest(array $sent, float $ms): int
+    {
+        $most = 0;
+        foreach ($sent as $from) {
+            $most = max($most, count(array_filter($sent, fn ($t) => $from <= $t && $t < $from + $ms)));
+        }
+        return $most;
+    }
+
+    private static function resolve($node, array $tokens)
+    {
+        if (is_string($node)) {
+            return strtr($node, $tokens);
+        }
+        if (is_array($node)) {
+            $out = [];
+            foreach ($node as $k => $v) {
+                $key = is_string($k) ? strtr($k, $tokens) : $k;
+                $out[$key] = self::resolve($v, $tokens);
+            }
+            return $out;
+        }
+        return $node;
+    }
+
+    /** The highest #OPn a case mentions. */
+    private static function tokensUsed(array $kase): int
+    {
+        preg_match_all('/#OP(\d+)/', json_encode($kase), $m);
+        $nums = array_map('intval', $m[1] ?? []);
+        return count($nums) > 0 ? max($nums) : 0;
+    }
+
+    private static function member($actual, string $key): array
+    {
+        if (null === $actual) {
+            return [null, false];
+        }
+        if (is_array($actual)) {
+            return array_key_exists($key, $actual) ? [$actual[$key], true] : [null, false];
+        }
+        if (is_object($actual) && property_exists($actual, $key)) {
+            return [$actual->$key, true];
+        }
+        return [null, false];
+    }
+
+    /**
+     * Assert that `actual` contains `expect`, recursively. Cases assert only
+     * the fields they are about, so a full equality check would force every
+     * case to restate the whole record.
+     */
+    private function subset($actual, $expect, string $path): void
+    {
+        if (is_array($expect) && (0 === count($expect) || !array_is_list($expect))) {
+            foreach ($expect as $k => $want) {
+                [$got, $found] = self::member($actual, (string)$k);
+                $this->assertTrue($found, "$path.$k: no such member");
+                $this->subset($got, $want, "$path.$k");
+            }
+            return;
+        }
+
+        if (is_array($expect)) {
+            $this->assertTrue(is_array($actual) && array_is_list($actual) && count($actual) === count($expect),
+                "$path: want " . count($expect) . ' item(s), got ' . var_export($actual, true));
+            foreach ($expect as $i => $want) {
+                $this->subset($actual[$i], $want, "{$path}[$i]");
+            }
+            return;
+        }
+
+        if (is_int($expect) || is_float($expect)) {
+            $this->assertTrue(is_int($actual) || is_float($actual),
+                "$path: expected a number, got " . var_export($actual, true));
+            // Money is float arithmetic; compare with a tolerance far below
+            // any amount a case states.
+            $this->assertLessThan(1e-9, abs((float)$actual - (float)$expect), $path);
+            return;
+        }
+
+        $this->assertSame($expect, $actual, $path);
+    }
+
+    // Whether this SDK was generated with the feature: a client switching on
+    // one it was not is refused at construction.
+    private static function generated(string $name): bool
+    {
+        $feature = DotwaveConfig::shared_config()['feature'] ?? null;
+        return is_array($feature) && isset($feature[$name]);
+    }
+
+    private static function record($client, string $name)
+    {
+        $prop = '_' . $name;
+        return $client->$prop ?? null;
+    }
+
+    // The first feature a case composes that this SDK does not generate.
+    // Such a case is skipped rather than failed.
+    private static function missingFeature(array $kase, array &$have): ?string
+    {
+        $spec = $kase['feature'] ?? null;
+        $names = [];
+        if (is_array($spec) && array_is_list($spec)) {
+            foreach ($spec as $f) {
+                if (is_array($f) && is_string($f['name'] ?? null)) {
+                    $names[] = $f['name'];
+                }
+            }
+        } elseif (is_array($spec)) {
+            $names = array_keys($spec);
+            sort($names);
+        }
+        foreach ($names as $name) {
+            if (!is_string($name)) {
+                continue;
+            }
+            if (!array_key_exists($name, $have)) {
+                $have[$name] = self::generated($name);
+            }
+            if (!$have[$name]) {
+                return $name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A binary slot the corpus can drive: the first read slot, by entity then
+     * slot name, whose entity can also write one. `#SLOT1` names it, and
+     * `#MEDIA` is the media type its read declares.
+     */
+    private static function slotFor($client): ?array
+    {
+        $entities = DotwaveConfig::shared_config()['entity'] ?? [];
+        $accessor = [];
+        foreach (self::candidates($client) as $op) {
+            $accessor[explode('.', $op['key'])[0]] = $op['accessor'];
+        }
+        $slotOf = function ($pt): string {
+            $act = $pt['select']['$action'] ?? null;
+            return null === $act ? '' : (string)$act;
+        };
+        $names = array_keys($entities);
+        sort($names);
+        foreach ($names as $entity) {
+            if (!isset($accessor[$entity])) {
+                continue;
+            }
+            $ops = $entities[$entity]['op'] ?? [];
+            $points = function (string $name) use ($ops): array {
+                return $ops[$name]['points'] ?? [];
+            };
+            $reads = array_values(array_filter($points('load'), function ($pt) {
+                return 'raw' === ($pt['response']['kind'] ?? null) && true === ($pt['response']['binary'] ?? null);
+            }));
+            $writes = [];
+            foreach (['update', 'patch', 'create'] as $name) {
+                foreach ($points($name) as $pt) {
+                    if ('raw' === ($pt['body']['kind'] ?? null) && true === ($pt['body']['binary'] ?? null)) {
+                        $writes[] = $slotOf($pt);
+                    }
+                }
+            }
+            usort($reads, function ($a, $b) use ($slotOf) {
+                return strcmp($slotOf($a), $slotOf($b));
+            });
+            foreach ($reads as $read) {
+                if (!in_array($slotOf($read), $writes, true)) {
+                    continue;
+                }
+                $params = [];
+                foreach ($read['parts'] ?? [] as $part) {
+                    if (1 === preg_match('/^\{(.+)\}$/', (string)$part, $m)) {
+                        $params[$m[1]] = 'p1';
+                    }
+                }
+                return ['accessor' => $accessor[$entity], 'slot' => $slotOf($read),
+                    'media' => (string)($read['response']['media'] ?? ''), 'params' => $params];
+            }
+        }
+        return null;
+    }
+
+    /** The text a case states as a string or as a repeat rule. */
+    private static function caseText($body): string
+    {
+        if (is_string($body)) {
+            return $body;
+        }
+        if (is_array($body) && null !== ($body['repeat'] ?? null)) {
+            return str_repeat((string)$body['repeat'], max(0, (int)($body['times'] ?? 0)));
+        }
+        return '';
+    }
+
+    /**
+     * A scripted transport for byte bodies: each answer's body is the case's
+     * text as bytes, a download's as the stream the transport answers it
+     * with, and every request is kept as it was sent.
+     */
+    private static function bytesFetcher(array $res, array &$sent): callable
+    {
+        $n = -1;
+        return function ($ctx, $fullurl, $fetchdef) use ($res, &$sent, &$n) {
+            $n++;
+            $headers = [];
+            foreach (($fetchdef['headers'] ?? []) as $k => $v) {
+                $headers[strtolower((string)$k)] = (string)$v;
+            }
+            $body = $fetchdef['body'] ?? null;
+            if (null === $body) {
+                $text = '';
+            } elseif (is_string($body)) {
+                $text = $body;
+            } elseif (is_resource($body)) {
+                $text = (string)stream_get_contents($body);
+            } elseif (is_iterable($body)) {
+                $text = '';
+                foreach ($body as $chunk) {
+                    $text .= (string)$chunk;
+                }
+            } else {
+                $text = (string)$body;
+            }
+            $sent[] = ['headers' => $headers, 'body' => $text];
+            $spec = $res[$n < count($res) ? $n : count($res) - 1] ?? [];
+            $answer = [];
+            foreach (($spec['headers'] ?? []) as $k => $v) {
+                $answer[strtolower((string)$k)] = (string)$v;
+            }
+            $status = isset($spec['status']) ? (int)$spec['status'] : 200;
+            $bytes = self::caseText($spec['body'] ?? null);
+            $json = '' === trim($bytes) ? null : json_decode($bytes, true);
+            $reply = [
+                'status' => $status,
+                'statusText' => $status < 400 ? 'OK' : 'ERR',
+                'headers' => $answer,
+                'json' => function () use ($json) { return $json; },
+            ];
+            $transfer = $fetchdef['transfer'] ?? null;
+            if (null !== $transfer && 'read' === ($transfer['direction'] ?? null)
+                && $status >= 200 && $status < 300) {
+                $reply['stream'] = (function () use ($bytes) { yield $bytes; })();
+            } else {
+                $reply['body'] = $bytes;
+            }
+            return [$reply, null];
+        };
+    }
+
+    /**
+     * A feature.binary case: one handle call on #SLOT1, and what it resolved
+     * to, what it refused with, what the handle records, and what was sent.
+     */
+    private function runBinaryCase(array $kase, array $ref): void
+    {
+        $label = (string)($kase['name'] ?? '');
+        $sent = [];
+        $opts = array_merge($kase['options'] ?? [], [
+            'test' => ['active' => true],
+            'utility' => ['fetcher' => self::bytesFetcher($kase['res'] ?? [['status' => 200, 'body' => '']], $sent)],
+        ]);
+        if (isset($kase['feature'])) {
+            $opts['feature'] = $kase['feature'];
+        }
+        $client = new DotwaveSDK($opts);
+        $acc = $ref['accessor'];
+        $ent = $client->$acc();
+        $ent->data_set($ref['params']);
+        $ent->match_set($ref['params']);
+        $handle = '' === $ref['slot'] ? $ent->binary() : $ent->binary($ref['slot']);
+        $call = $kase['slot'] ?? [];
+
+        $got = null;
+        $err = null;
+        try {
+            $got = 'put' === ($call['call'] ?? null)
+                ? $handle->put($call['source'] ?? null, $call['opts'] ?? null, $call['ctrl'] ?? null)
+                : $handle->bytes($call['opts'] ?? null, $call['ctrl'] ?? null);
+        } catch (\Throwable $e) {
+            $err = $e;
+        }
+
+        $out = $kase['out'] ?? [];
+        if (null === ($out['err'] ?? null)) {
+            $this->assertNull($err, "$label: failed unexpectedly: "
+                . (null === $err ? '' : (($err->sdk_code ?? '') . ' ' . $err->getMessage())));
+        } else {
+            $this->assertNotNull($err, "$label: was expected to fail, and did not");
+            if (1 === preg_match('/^status:(\d+)$/', (string)$out['err'], $m)) {
+                $this->assertSame((int)$m[1], $err->status ?? null,
+                    "$label: wrong status (" . $err->getMessage() . ')');
+            } else {
+                $this->assertSame($out['err'], $err->sdk_code ?? null,
+                    "$label: wrong error code (" . $err->getMessage() . ')');
+            }
+        }
+        if (null !== ($out['bytes'] ?? null)) {
+            $this->assertSame(self::caseText($out['bytes']), (string)$got, "$label: bytes");
+        }
+        if (null !== ($out['info'] ?? null)) {
+            $this->subset($handle->info(), $out['info'], "$label: info");
+        }
+        if (is_int($out['sent'] ?? null)) {
+            $this->assertSame($out['sent'], count($sent), "$label: requests sent");
+        } elseif (null !== ($out['sent'] ?? null)) {
+            $this->assertNotEmpty($sent, "$label: nothing was sent");
+            $this->subset($sent[count($sent) - 1], $out['sent'], "$label: sent");
+        }
+    }
+
+    // The binary section drives a slot's handle rather than an operation.
+    private function runBinarySection(array $cases, array &$failed): void
+    {
+        $ref = self::slotFor(self::buildClient([]));
+        if (null === $ref) {
+            fwrite(STDERR, "feature.binary: this SDK has no binary slot to drive\n");
+            return;
+        }
+        $ran = 0;
+        foreach ($cases as $raw) {
+            $kase = self::resolve($raw, ['#SLOT1' => $ref['slot'], '#MEDIA' => $ref['media']]);
+            $label = (string)($kase['name'] ?? '');
+            $ran++;
+            try {
+                $this->runBinaryCase($kase, $ref);
+            } catch (\Throwable $e) {
+                $msg = $e->getMessage();
+                $failed[] = str_starts_with($msg, $label) ? $msg : "$label: $msg";
+            }
+        }
+        fwrite(STDERR, sprintf("feature.binary: ran %d of %d case(s) against slot %s\n",
+            $ran, count($cases), json_encode($ref['slot'])));
+        if (0 === $ran) {
+            $failed[] = 'every feature.binary case was skipped';
+        }
+    }
+
+    public function testCorpusCarriesAFeatureSection(): void
+    {
+        // A corpus with no `feature` section is a SKIP, not a failure. Each
+        // project carries its OWN materialised copy of .sdk/test/test.json, so a
+        // project scaffolded before the section existed legitimately has no cases
+        // to run - and a hard assertion here turned that into a red suite in every
+        // SDK on the fleet, for a corpus the project had simply not re-pulled yet.
+        // The strict check belongs where the corpus is CONTROLLED: sdkgen's own
+        // end-to-end lane supplies one and requires the cases to actually run.
+        if (null === (self::corpus()['feature'] ?? null)) {
+            $this->markTestSkipped(
+                "this project's test.json has no `feature` section - recompile "
+                . 'the corpus (create-sdkgen .sdk/test/feature/) to run these cases');
+        }
+        $this->assertNotNull(self::corpus()['feature']);
+    }
+
+    // With every operation needing an argument there is nothing to drive:
+    // skip and say so, as the clean test does, rather than fail.
+    public function testSdkHasAnOperationTheCorpusCanDrive(): void
+    {
+        if (empty(self::usableOps(2))) {
+            $this->markTestSkipped('no declared operation completes against a plain 200 with no arguments (each needs a path parameter or a body); nothing for the corpus to drive');
+        }
+        $this->assertNotEmpty(self::usableOps(2));
+    }
+
+    public function testFeatureCorpus(): void
+    {
+        // Skip rather than run vacuously: with no section this asserts
+        // nothing, which PHPUnit reports as RISKY - a third state that reads
+        // like neither a pass nor a skip.
+        if (null === (self::corpus()['feature'] ?? null)) {
+            $this->markTestSkipped(
+                "this project's test.json has no `feature` section - recompile "
+                . 'the corpus (create-sdkgen .sdk/test/feature/) to run these cases');
+        }
+
+        $failed = [];
+        $have = [];
+        $names = array_keys(self::corpus()['feature'] ?? []);
+        sort($names);
+        foreach ($names as $name) {
+            $section = self::corpus()['feature'][$name] ?? null;
+            if (null === $section) {
+                continue;
+            }
+
+            $cases = $section['basic']['set'] ?? [];
+            $this->assertNotEmpty($cases,
+                "corpus section feature.$name ran ZERO cases - a renamed "
+                . 'section or an emptied fixture must fail loudly');
+
+            if (!self::generated($name)) {
+                // The one line every runner prints for an inert section.
+                fwrite(STDERR, sprintf(
+                    "feature.%s: inert (this SDK does not generate the feature)\n", $name));
+                continue;
+            }
+
+            if ('binary' === $name) {
+                $this->runBinarySection($cases, $failed);
+                continue;
+            }
+
+            $ops = self::usableOps(2);
+            $byKey = [];
+            foreach ($ops as $o) {
+                $byKey[$o['key']] = $o;
+            }
+            $pair = self::usablePair();
+            foreach ($pair ?? [] as $o) {
+                $byKey[$o['key']] = $o;
+            }
+            $item = null === $pair ? null : self::usableItem($pair['read']['accessor']);
+            if (null !== $item) {
+                $byKey[$item['key']] = $item;
+            }
+            $other = null;
+            foreach (null === $pair ? [] : $ops as $o) {
+                if ($o['accessor'] !== $pair['read']['accessor']) {
+                    $other = $o;
+                    break;
+                }
+            }
+            $action = self::usableAction();
+            $alt = self::usableAlt();
+            foreach ([$action, $alt] as $found) {
+                if (null !== $found) {
+                    $byKey[$found[0]['key']] = $found[0];
+                }
+            }
+
+            $probe = self::buildClient([]);
+            $ran = 0;
+            foreach ($cases as $raw) {
+                $need = self::tokensUsed($raw);
+                if ($need > count($ops)) {
+                    fwrite(STDERR, sprintf("skip \"%s\": needs %d operations, this SDK offers %d\n",
+                        $raw['name'] ?? '', $need, count($ops)));
+                    continue;
+                }
+
+                $paired = 1 === preg_match('/#(READ|WRITE|ITEM|OTHER)\b/', json_encode($raw));
+                if ($paired && null === $pair) {
+                    fwrite(STDERR, sprintf(
+                        "skip \"%s\": needs a read and a write of one entity, this SDK offers none\n",
+                        $raw['name'] ?? ''));
+                    continue;
+                }
+
+                $lacking = null;
+                $optional = ['#ITEM' => $item, '#OTHER' => $other, '#ACTION' => $action,
+                    '#ACTNAME' => $action, '#ALT' => $alt, '#ACCEPT' => $alt,
+                    '#HMAC' => self::signingScheme($probe, $raw['format'] ?? null)];
+                foreach ($optional as $tok => $found) {
+                    if (null === $found && 1 === preg_match('/' . $tok . '\b/', json_encode($raw))) {
+                        $lacking = $tok;
+                        break;
+                    }
+                }
+                if (null !== $lacking) {
+                    fwrite(STDERR, sprintf("skip \"%s\": needs %s, which this SDK cannot drive\n",
+                        $raw['name'] ?? '', $lacking));
+                    continue;
+                }
+
+                $missing = self::missingFeature($raw, $have);
+                if (null !== $missing) {
+                    fwrite(STDERR, sprintf(
+                        "skip \"%s\": needs the %s feature, which this SDK does not generate\n",
+                        $raw['name'] ?? '', $missing));
+                    continue;
+                }
+
+                $tokens = [];
+                for ($i = 0; $i < $need; $i++) {
+                    $tokens['#OP' . ($i + 1)] = $ops[$i]['key'];
+                }
+                if ($paired) {
+                    $tokens['#READ'] = $pair['read']['key'];
+                    $tokens['#WRITE'] = $pair['write']['key'];
+                    if (null !== $item) {
+                        $tokens['#ITEM'] = $item['key'];
+                    }
+                    if (null !== $other) {
+                        $tokens['#OTHER'] = $other['key'];
+                    }
+                }
+                if (null !== $action) {
+                    $tokens['#ACTION'] = $action[0]['key'];
+                    $tokens['#ACTNAME'] = $action[1];
+                }
+                if (null !== $alt) {
+                    $tokens['#ALT'] = $alt[0]['key'];
+                    $tokens['#ACCEPT'] = $alt[1];
+                }
+                $signing = self::signingScheme($probe, $raw['format'] ?? null);
+                if (null !== $signing) {
+                    $tokens['#HMAC'] = $signing['name'];
+                }
+                $kase = self::resolve($raw, $tokens);
+                $label = (string)($kase['name'] ?? '');
+                $ran++;
+
+                // Every failing case is reported, not only the first.
+                try {
+                    if (isset($kase['refused'])) {
+                        $this->refusal($kase, $label);
+                        continue;
+                    }
+
+                    $sent = [];
+                    $at = [];
+                    $got = [];
+                    $sunk = [];
+                    $kase['feature'] = self::sinks($kase['feature'] ?? null, $sunk);
+                    $client = self::buildClient($kase, $sent, $at, $got);
+
+                    // A case-level ctrl is one control every step shares. PHP
+                    // passes arrays by value, so the paging record is carried
+                    // on by hand, as the features reference describes.
+                    $shared = $kase['ctrl'] ?? null;
+                    foreach (($kase['op'] ?? []) as $step) {
+                        $op = isset($step['direct']) ? self::DIRECT : ($byKey[$step['op'] ?? ''] ?? null);
+                        $this->assertNotNull($op, "$label: no operation " . ($step['op'] ?? ''));
+                        if (is_array($shared) && isset($client->_paging['last'])) {
+                            $shared['paging'] = $client->_paging['last'];
+                        }
+                        $ctrl = $step['ctrl'] ?? $shared ?? [];
+                        $wanterr = $step['err'] ?? null;
+
+                        foreach (self::calls($client, $op, $step, $ctrl) as $err) {
+                            if (null === $err) {
+                                $this->assertNull($wanterr,
+                                    "$label: {$op['key']} was expected to fail, and did not");
+                                continue;
+                            }
+                            if ($err instanceof \PHPUnit\Framework\AssertionFailedError) {
+                                throw $err;
+                            }
+                            $this->assertNotNull($wanterr,
+                                "$label: {$op['key']} failed unexpectedly: " . $err->getMessage());
+                            if (is_string($wanterr)) {
+                                // The CODE, not the message: make_error prefixes
+                                // and humanises the text, so matching it would
+                                // pass on any error that mentioned the word.
+                                //
+                                // `sdk_code`, not `code`: Exception::$code is a
+                                // protected int on every PHP throwable, so the
+                                // SDK carries its own string code beside it.
+                                $code = property_exists($err, 'sdk_code') ? $err->sdk_code : null;
+                                $this->assertSame($wanterr, $code,
+                                    "$label: wrong error code (" . $err->getMessage() . ')');
+                            }
+                        }
+                    }
+
+                    if (isset($kase['pace'])) {
+                        $most = self::busiest($at, (float)$kase['pace']['ms']);
+                        $this->assertLessThanOrEqual($kase['pace']['max'], $most,
+                            "$label: $most requests within {$kase['pace']['ms']} ms, "
+                            . "want at most {$kase['pace']['max']}");
+                    }
+
+                    if (isset($kase['sent'])) {
+                        $this->checkSent($sent, $got, $kase['sent'], $label);
+                    }
+                    if (isset($kase['sink'])) {
+                        $this->subset($sunk, $kase['sink'], "$label: sink");
+                    }
+                    $this->subset(self::record($client, $name), $kase['out'] ?? [],
+                        "$label: _$name");
+                } catch (\Throwable $e) {
+                    $msg = $e->getMessage();
+                    $failed[] = str_starts_with($msg, $label) ? $msg : "$label: $msg";
+                }
+            }
+
+            // A section whose every case composes a feature this SDK does not
+            // generate is inert, as one naming such a feature is.
+            $absent = [];
+            foreach (0 === $ran ? $cases : [] as $c) {
+                $absent[] = self::missingFeature($c, $have);
+            }
+            if ([] !== $absent && !in_array(null, $absent, true)) {
+                $absent = array_unique($absent);
+                sort($absent);
+                fwrite(STDERR, sprintf(
+                    "feature.%s: inert (every case needs a feature this SDK does not generate: %s)\n",
+                    $name, implode(', ', $absent)));
+                continue;
+            }
+
+            // Say how many ran. A partial run is legitimate (an SDK with one
+            // operation skips the cases needing two) but it should be visible
+            // rather than inferred from a green tick.
+            fwrite(STDERR, sprintf(
+                "feature.%s: ran %d of %d case(s) against %d operation(s)\n",
+                $name, $ran, count($cases), count($ops)));
+            if (0 === $ran) {
+                $failed[] = "every feature.$name case was skipped";
+            }
+        }
+
+        $this->assertSame([], $failed, count($failed) . ' feature corpus case(s) failed');
+    }
+}

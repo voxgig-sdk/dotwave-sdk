@@ -1,0 +1,77 @@
+// VENDORED: @voxgig/plugin sdk-20261209-1102-0 (go/plugin/util.go)
+// Source: https://github.com/voxgig/plugin @ 8605cdc5e68a691130ae9b585baf8c0091a66351  [tag: sdk-20261209-1102-0]
+// License: MIT (c) voxgig - see repository LICENSE. Do not edit: resync from upstream.
+package plugin
+
+import (
+	"bytes"
+	"encoding/json"
+	"sort"
+)
+
+func sortedkeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// marshal is json.Marshal WITHOUT HTML escaping, so a `<` in a value
+// renders as itself and message parity holds against ports whose JSON
+// writer never had an opinion about HTML.
+func marshal(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); nil != err {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// ismap is the canonical's `isMap`: a JSON object, and not a list.
+func ismap(v any) bool {
+	_, ok := v.(map[string]any)
+	return ok
+}
+
+func aslist(v any) ([]any, bool) {
+	l, ok := v.([]any)
+	return l, ok
+}
+
+func clonevalue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range t {
+			out[k] = clonevalue(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = clonevalue(e)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+// indexof is `Array.prototype.indexOf` for the string lists this port
+// carries everywhere.
+func indexof(l []string, s string) int {
+	for i, e := range l {
+		if e == s {
+			return i
+		}
+	}
+	return -1
+}
+
+func hasstring(l []string, s string) bool {
+	return -1 != indexof(l, s)
+}

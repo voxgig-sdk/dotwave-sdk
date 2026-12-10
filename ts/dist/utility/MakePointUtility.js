@@ -1,0 +1,180 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.makePoint = makePoint;
+const BinaryUtility_1 = require("./BinaryUtility");
+const ParamUtility_1 = require("./ParamUtility");
+const PrepareMethodUtility_1 = require("./PrepareMethodUtility");
+const OpKeyUtility_1 = require("./OpKeyUtility");
+function terminalParam(point) {
+    const parts = point.parts;
+    const last = 0 < parts.length ? parts[parts.length - 1] : '';
+    return 'string' === typeof last && 0 === last.indexOf('{');
+}
+function ownPoint(points) {
+    let best = points[0];
+    for (const cand of points) {
+        const candterm = terminalParam(cand);
+        const bestterm = terminalParam(best);
+        if (candterm !== bestterm ? candterm :
+            cand.parts.length < best.parts.length) {
+            best = cand;
+        }
+    }
+    return best;
+}
+function sameAction(called, declared) {
+    return null == called ? null == declared : called === declared;
+}
+// The path parameters of a point that neither the call nor the entity gives a
+// value for, looked up as prepareParams looks them up.
+function unfilled(ctx, point) {
+    const missing = [];
+    for (const part of (point.parts || [])) {
+        const name = /^\{([^{}\/]+)\}$/.exec(String(part))?.[1];
+        if (null != name && null == (0, ParamUtility_1.paramValue)(ctx, point, name)) {
+            missing.push(name);
+        }
+    }
+    return missing;
+}
+// Whether the call or its entity holds a select.exist key of a point: one of
+// the point's path parameters wherever param() would find it, any other key
+// in the call's argument or the entity's selector.
+function present(ctx, reqselector, selector, point, key) {
+    if ((point.args?.params || []).some((pd) => key === pd?.name)) {
+        return null != (0, ParamUtility_1.paramValue)(ctx, point, key);
+    }
+    const getprop = ctx.utility.struct.getprop;
+    return undefined !== getprop(reqselector, key) || undefined !== getprop(selector, key);
+}
+// How many of a point's path parameters the call's own argument names, under
+// the parameter's name or the point's alias for it.
+function named(ctx, reqselector, point) {
+    const getprop = ctx.utility.struct.getprop;
+    let count = 0;
+    for (const pd of (point.args?.params || [])) {
+        const name = pd?.name;
+        if ('string' !== typeof name)
+            continue;
+        const akey = getprop(point.alias, name);
+        if (null != getprop(reqselector, name) ||
+            (null != akey && null != getprop(reqselector, akey))) {
+            count++;
+        }
+    }
+    return count;
+}
+// The fields the points' select.exist lists that neither the call nor the
+// entity holds, each named once.
+function absent(ctx, reqselector, selector, points) {
+    const missing = [];
+    for (const cand of points) {
+        for (const key of (cand.select?.exist || [])) {
+            if (!present(ctx, reqselector, selector, cand, key) && !missing.includes(key)) {
+                missing.push(key);
+            }
+        }
+    }
+    return missing;
+}
+// Once the point is known, a body of bytes it answers is refused and the
+// sources its binary fields carry are lifted out of the data.
+function makePoint(ctx) {
+    const point = selectPoint(ctx);
+    if (point instanceof Error) {
+        return point;
+    }
+    return (0, BinaryUtility_1.bytesRefused)(ctx) ?? (0, BinaryUtility_1.liftSources)(ctx) ?? point;
+}
+function selectPoint(ctx) {
+    if (ctx.out.point) {
+        return ctx.point = ctx.out.point;
+    }
+    const getprop = ctx.utility.struct.getprop;
+    const op = ctx.op;
+    const options = ctx.options;
+    if (!(0, OpKeyUtility_1.opKeys)(ctx).some((key) => (0, PrepareMethodUtility_1.allowed)(options.allow.op, key))) {
+        const action = (0, OpKeyUtility_1.opAction)(ctx);
+        return ctx.error('point_op_allow', 'Operation "' + op.name +
+            (null == action ? '' : ':' + action) +
+            '" not allowed by SDK option allow.op value: "' + options.allow.op + '"');
+    }
+    if (0 === op.points.length) {
+        return ctx.error('point_no_points', 'Operation "' + op.name + '" has no endpoint definitions.');
+    }
+    // Operation argument has priority, but also look in current data or match.
+    const reqselector = getprop(ctx, 'req' + op.input);
+    const selector = getprop(ctx, op.input);
+    // A lone point still needs the call's action to agree with its own; the
+    // selection below refuses a mismatch either way.
+    if (1 === op.points.length &&
+        sameAction(getprop(reqselector, '$action'), getprop(op.points[0].select, '$action'))) {
+        ctx.point = op.points[0];
+    }
+    else {
+        // Of the points the call satisfies, the one whose path it names most
+        // closely; the first of equals.
+        let point;
+        let best = -1;
+        for (let i = 0; i < op.points.length; i++) {
+            const cand = op.points[i];
+            const select = cand.select;
+            let found = true;
+            if (selector && select.exist) {
+                for (let j = 0; j < select.exist.length; j++) {
+                    if (!present(ctx, reqselector, selector, cand, select.exist[j])) {
+                        found = false;
+                        break;
+                    }
+                }
+            }
+            // Action is only in operation argument.
+            if (found && reqselector.$action !== select.$action) {
+                found = false;
+            }
+            if (found) {
+                const score = named(ctx, reqselector, cand);
+                if (best < score) {
+                    point = cand;
+                    best = score;
+                }
+            }
+        }
+        const matched = -1 < best;
+        if (!matched) {
+            if (null != reqselector.$action) {
+                const acting = op.points.filter((cand) => reqselector.$action === cand.select?.$action);
+                if (0 === acting.length) {
+                    return ctx.error('point_action_invalid', 'Operation "' + op.name +
+                        '" action "' + reqselector.$action + '" is not valid.');
+                }
+                return ctx.error('point_no_match', 'Operation "' + op.name + '" action "' +
+                    reqselector.$action + '" has no endpoint whose required fields are all given (missing: ' +
+                    absent(ctx, reqselector, selector, acting).join(', ') + ').');
+            }
+            // A call without an action falls back to a point without one, as
+            // generation does, and only to a route the call can fill.
+            const plain = op.points.filter((cand) => null == cand.select?.$action);
+            if (0 === plain.length) {
+                return ctx.error('point_action_required', 'Operation "' + op.name +
+                    '" has only action endpoints; pass $action to choose one.');
+            }
+            const fillable = plain.filter((cand) => 0 === unfilled(ctx, cand).length);
+            if (0 === fillable.length) {
+                return ctx.error('point_no_match', 'Operation "' + op.name +
+                    '" has no endpoint whose path parameters are all given (missing: ' +
+                    unfilled(ctx, ownPoint(plain)).join(', ') + ').');
+            }
+            point = ownPoint(fillable);
+        }
+        if (null != reqselector.$action &&
+            null != point &&
+            reqselector.$action !== point.select.$action) {
+            return ctx.error('point_action_invalid', 'Operation "' + op.name +
+                '" action "' + reqselector.$action + '" is not valid.');
+        }
+        ctx.point = point;
+    }
+    return ctx.point;
+}
+//# sourceMappingURL=MakePointUtility.js.map

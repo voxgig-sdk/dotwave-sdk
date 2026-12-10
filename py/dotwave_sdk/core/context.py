@@ -1,0 +1,273 @@
+# Dotwave SDK context
+
+from __future__ import annotations
+import random
+from typing import Any
+
+from dotwave_sdk.utility.voxgig_struct import voxgig_struct as vs
+from dotwave_sdk.core.control import DotwaveControl
+from dotwave_sdk.core.operation import DotwaveOperation
+from dotwave_sdk.core.spec import DotwaveSpec
+from dotwave_sdk.core.result import DotwaveResult
+from dotwave_sdk.core.response import DotwaveResponse
+from dotwave_sdk.core.error import DotwaveError
+from dotwave_sdk.core.helpers import get_ctx_prop, to_map
+
+
+class DotwaveContext:
+    id: str
+    out: dict[str, Any]
+    unexpected_fired: bool
+    client: Any
+    utility: Any
+    ctrl: DotwaveControl
+    meta: dict[str, Any]
+    config: dict[str, Any] | None
+    entopts: dict[str, Any] | None
+    options: dict[str, Any] | None
+    cleancfg: dict[str, Any] | None
+    entity: Any
+    shared: dict[str, Any] | None
+    opmap: dict[str, DotwaveOperation]
+    data: dict[str, Any]
+    reqdata: dict[str, Any]
+    match: dict[str, Any]
+    reqmatch: dict[str, Any]
+    sources: dict[str, Any] | None
+    point: dict[str, Any] | None
+    spec: DotwaveSpec | None
+    result: DotwaveResult | None
+    response: DotwaveResponse | None
+    op: DotwaveOperation
+
+    def __init__(self, ctxmap: dict[str, Any] | None = None,
+                 basectx: DotwaveContext | None = None) -> None:
+        self.id = "C" + str(random.randint(10000000, 99999999))
+        self.out = {}
+        # Set by make_error as it fires PreUnexpected, which fires once per
+        # operation.
+        self.unexpected_fired = False
+
+        if ctxmap is None:
+            ctxmap = {}
+
+        # Client
+        c = get_ctx_prop(ctxmap, "client")
+        if c is not None:
+            self.client = c
+        elif basectx is not None:
+            self.client = basectx.client
+        else:
+            self.client = None
+
+        # Utility
+        u = get_ctx_prop(ctxmap, "utility")
+        if u is not None:
+            self.utility = u
+        elif basectx is not None:
+            self.utility = basectx.utility
+        else:
+            self.utility = None
+
+        # Ctrl
+        self.ctrl = DotwaveControl()
+        ctrl_raw = get_ctx_prop(ctxmap, "ctrl")
+        if isinstance(ctrl_raw, dict):
+            if ctrl_raw.get("throw_err") is not None:
+                self.ctrl.throw_err = ctrl_raw["throw_err"]
+            elif isinstance(ctrl_raw.get("throw"), bool):
+                self.ctrl.throw_err = ctrl_raw["throw"]
+            if isinstance(ctrl_raw.get("explain"), dict):
+                self.ctrl.explain = ctrl_raw["explain"]
+            if ctrl_raw.get("actor") is not None:
+                self.ctrl.actor = ctrl_raw["actor"]
+            if isinstance(ctrl_raw.get("accept"), str):
+                self.ctrl.accept = ctrl_raw["accept"]
+            if isinstance(ctrl_raw.get("paging"), dict):
+                self.ctrl.paging = ctrl_raw["paging"]
+            if isinstance(ctrl_raw.get("transfer"), dict):
+                self.ctrl.transfer = ctrl_raw["transfer"]
+            if callable(ctrl_raw.get("progress")):
+                self.ctrl.progress = ctrl_raw["progress"]
+            if ctrl_raw.get("signal") is not None:
+                self.ctrl.signal = ctrl_raw["signal"]
+        elif (basectx is not None and basectx.ctrl is not None
+              and get_ctx_prop(ctxmap, "opname") is None):
+            self.ctrl = basectx.ctrl
+
+        # Meta
+        self.meta = {}
+        m = get_ctx_prop(ctxmap, "meta")
+        if isinstance(m, dict):
+            self.meta = m
+        elif basectx is not None and basectx.meta is not None:
+            self.meta = basectx.meta
+
+        # Config
+        cfg = get_ctx_prop(ctxmap, "config")
+        if isinstance(cfg, dict):
+            self.config = cfg
+        elif basectx is not None:
+            self.config = basectx.config
+        else:
+            self.config = None
+
+        # Entopts
+        eo = get_ctx_prop(ctxmap, "entopts")
+        if isinstance(eo, dict):
+            self.entopts = eo
+        elif basectx is not None:
+            self.entopts = basectx.entopts
+        else:
+            self.entopts = None
+
+        # Options
+        o = get_ctx_prop(ctxmap, "options")
+        if isinstance(o, dict):
+            self.options = o
+        elif basectx is not None:
+            self.options = basectx.options
+        else:
+            self.options = None
+
+        # The clean registry, beside the options rather than in them.
+        cc = get_ctx_prop(ctxmap, "cleancfg")
+        self.cleancfg = cc if cc is not None else getattr(basectx, "cleancfg", None)
+
+        # Entity
+        e = get_ctx_prop(ctxmap, "entity")
+        if e is not None:
+            self.entity = e
+        elif basectx is not None:
+            self.entity = basectx.entity
+        else:
+            self.entity = None
+
+        # Shared
+        s = get_ctx_prop(ctxmap, "shared")
+        if isinstance(s, dict):
+            self.shared = s
+        elif basectx is not None:
+            self.shared = basectx.shared
+        else:
+            self.shared = None
+
+        # Opmap
+        om = get_ctx_prop(ctxmap, "opmap")
+        if isinstance(om, dict):
+            self.opmap = om
+        elif basectx is not None and basectx.opmap is not None:
+            self.opmap = basectx.opmap
+        else:
+            self.opmap = {}
+
+        # Data
+        self.data = to_map(get_ctx_prop(ctxmap, "data")) or {}
+        self.reqdata = to_map(get_ctx_prop(ctxmap, "reqdata")) or {}
+        self.match = to_map(get_ctx_prop(ctxmap, "match")) or {}
+        self.reqmatch = to_map(get_ctx_prop(ctxmap, "reqmatch")) or {}
+
+        # The values of the point's binary fields, lifted out of reqdata;
+        # None until the lift has run.
+        self.sources = None
+
+        # A binary handle's transfer: the control's own record, counted in place.
+        self.transfer = getattr(self.ctrl, "transfer", None)
+
+        # Point
+        pt = get_ctx_prop(ctxmap, "point")
+        if isinstance(pt, dict):
+            self.point = pt
+        elif basectx is not None:
+            self.point = basectx.point
+        else:
+            self.point = None
+
+        # Spec
+        sp = get_ctx_prop(ctxmap, "spec")
+        if isinstance(sp, DotwaveSpec):
+            self.spec = sp
+        elif basectx is not None:
+            self.spec = basectx.spec
+        else:
+            self.spec = None
+
+        # Result
+        r = get_ctx_prop(ctxmap, "result")
+        if isinstance(r, DotwaveResult):
+            self.result = r
+        elif basectx is not None:
+            self.result = basectx.result
+        else:
+            self.result = None
+
+        # Response
+        rp = get_ctx_prop(ctxmap, "response")
+        if isinstance(rp, DotwaveResponse):
+            self.response = rp
+        elif basectx is not None:
+            self.response = basectx.response
+        else:
+            self.response = None
+
+        # Resolve operation
+        opname = get_ctx_prop(ctxmap, "opname") or ""
+        self.op = self.resolve_op(opname)
+
+    def resolve_op(self, opname: str) -> DotwaveOperation:
+        # Cache key is `<entity>:<opname>` so two entities with the same op
+        # (e.g. both have a "list") get distinct cached Operations. Keying
+        # on opname alone caused the first-resolved entity's points to be
+        # served to every subsequent entity's call.
+        entname = "_"
+        if self.entity is not None and hasattr(self.entity, "get_name") and callable(self.entity.get_name):
+            entname = self.entity.get_name()
+        cache_key = entname + ":" + opname
+
+        if cache_key in self.opmap:
+            return self.opmap[cache_key]
+
+        if opname == "":
+            return DotwaveOperation({})
+
+        opcfg = vs.getpath(self.config, "entity." + entname + ".op." + opname)
+
+        inpt = "match"
+        if opname == "update" or opname == "create" or opname == "patch":
+            inpt = "data"
+
+        points = []
+        if isinstance(opcfg, dict):
+            t = vs.getprop(opcfg, "points")
+            if isinstance(t, list):
+                points = t
+
+        op = DotwaveOperation({
+            "entity": entname,
+            "name": opname,
+            "input": inpt,
+            "points": points,
+        })
+
+        # Every request racing to build this Operation gets the one stored first.
+        return self.opmap.setdefault(cache_key, op)
+
+    def make_error(self, code: str, msg: str) -> DotwaveError:
+        return DotwaveError(code, msg, self)
+
+    # The serialised context leaves the pipeline (a logger, an error dump),
+    # so it is cleaned; the live fields stay raw for the pipeline's own use.
+    def to_json(self) -> Any:
+        record = {
+            "id": self.id,
+            "op": self.op,
+            "spec": self.spec,
+            "result": self.result,
+            "response": self.response,
+            "meta": self.meta,
+        }
+        clean = getattr(self.utility, "clean", None) if self.utility is not None else None
+        return clean(self, record) if callable(clean) else record
+
+    def __repr__(self) -> str:
+        return self.__class__.__name__ + "(" + repr(self.to_json()) + ")"

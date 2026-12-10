@@ -1,0 +1,27 @@
+{
+  "existing": {
+    "normalized_meter_event": {
+      "NORMALIZED_METER_EVENT00": {
+        "id": "NORMALIZED_METER_EVENT00"
+      },
+      "NORMALIZED_METER_EVENT01": {
+        "id": "NORMALIZED_METER_EVENT01"
+      },
+      "NORMALIZED_METER_EVENT02": {
+        "id": "NORMALIZED_METER_EVENT02"
+      }
+    }
+  },
+  "new": {
+    "normalized_meter_event": {
+      "normalized_meter_event_ref01": {}
+    }
+  },
+  "requests": {
+    "GET /v1/usage/normalized-meter-events": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

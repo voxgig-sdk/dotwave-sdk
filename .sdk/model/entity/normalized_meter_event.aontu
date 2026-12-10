@@ -1,0 +1,84 @@
+# Entity: normalized_meter_event
+
+main: kit: entity: normalized_meter_event: {
+
+  alias: field: {}
+
+  name: "normalized_meter_event"
+  op: {
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /v1/usage/normalized-meter-events"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            query: [
+              {
+                explode: true
+                k: "query"
+                n: "from"
+                or: "from"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "to"
+                or: "to"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/usage/normalized-meter-events"
+          rs: {
+            binary: true
+            kind: "raw"
+            media: "application/x-ndjson"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "usage"
+            }
+            {
+              lit: "normalized-meter-events"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+  fields: {
+  }
+
+
+
+}

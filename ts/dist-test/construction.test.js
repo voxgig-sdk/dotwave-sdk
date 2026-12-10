@@ -1,0 +1,148 @@
+"use strict";
+// A client built with no credential, outside test mode, as this SDK's config
+// describes it: created, with its one request carrying none, unless the
+// project requires the credential, when construction is refused.
+Object.defineProperty(exports, "__esModule", { value: true });
+const node_test_1 = require("node:test");
+const node_assert_1 = require("node:assert");
+const __1 = require("..");
+// A base of its own, so the client takes the first scheme, not a server's.
+const BASE = 'https://keyless.example.test';
+(0, node_test_1.test)('construction: keyless', async (t) => {
+    const cfg = __1.config;
+    const scheme = (cfg.schemes ?? [])[0];
+    const credential = scheme?.credential ?? cfg.credential ?? [];
+    const auth = scheme?.auth ?? cfg.options?.auth ?? {};
+    if ('hmac' === scheme?.kind) {
+        return t.skip('keyless: skipped, the first scheme signs, which the hmac feature does');
+    }
+    if (['apikey', 'secret'].some((name) => 'string' === typeof cfg.options?.[name] && '' !== cfg.options[name])) {
+        return t.skip("keyless: skipped, this SDK's config sets a credential");
+    }
+    const sent = [];
+    const fetch = async (url, init) => {
+        const headers = {};
+        for (const [name, value] of Object.entries(init?.headers ?? {})) {
+            headers[name.toLowerCase()] = String(value);
+        }
+        sent.push({ url: String(url), headers });
+        return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const options = { base: BASE, system: { fetch } };
+    if (0 < credential.length) {
+        (0, node_assert_1.throws)(() => new __1.DotwaveSDK(options), (err) => {
+            (0, node_assert_1.strictEqual)(err.code, 'auth_required', err.message);
+            for (const name of credential) {
+                (0, node_assert_1.ok)(err.message.includes(name), name + ': ' + err.message);
+            }
+            (0, node_assert_1.ok)(err.message.includes('auth: null'), err.message);
+            return true;
+        });
+        (0, node_assert_1.strictEqual)(sent.length, 0);
+        console.log('keyless: refused without ' + credential.join(', '));
+        return;
+    }
+    const res = await new __1.DotwaveSDK(options).direct({ path: '/keyless', method: 'GET' });
+    (0, node_assert_1.ok)(res.ok, 'the request failed: ' + res.err?.message);
+    (0, node_assert_1.strictEqual)(sent.length, 1, 'one request');
+    const seen = JSON.stringify(sent[0]);
+    const name = String(auth.name ?? '').toLowerCase();
+    const where = auth.in ?? 'header';
+    for (const header of ['authorization', 'cookie', 'header' === where ? name : '']) {
+        (0, node_assert_1.strictEqual)(sent[0].headers[header], undefined, header + ' was sent: ' + seen);
+    }
+    (0, node_assert_1.ok)(!Object.values(sent[0].headers).some((v) => /^(basic|bearer)\b/i.test(v)), 'a credential header was sent: ' + seen);
+    if ('query' === where && '' !== name) {
+        (0, node_assert_1.ok)(!new URL(sent[0].url).searchParams.has(auth.name), 'the credential parameter was sent: ' + seen);
+    }
+    console.log('keyless: sent 1 request, no credential');
+});
+// The keyless client's request answered 401, through the steps an operation
+// takes from its point to its response: the error names the options the
+// scheme takes that the client has not set, and only those. With auth
+// switched off it says that, and with a credential it reads as it always has.
+(0, node_test_1.test)('construction: keyless 401', async (t) => {
+    const cfg = __1.config;
+    const scheme = (cfg.schemes ?? [])[0];
+    const credential = scheme?.credential ?? cfg.credential ?? [];
+    const needs = scheme?.needs ?? cfg.needs ?? [];
+    if ('hmac' === scheme?.kind) {
+        return t.skip('keyless: skipped, the first scheme signs, which the hmac feature does');
+    }
+    if (['apikey', 'secret'].some((name) => 'string' === typeof cfg.options?.[name] && '' !== cfg.options[name])) {
+        return t.skip("keyless: skipped, this SDK's config sets a credential");
+    }
+    // What the transport was given last, by lower-cased name.
+    let given = {};
+    const fetch = async (_url, init) => {
+        given = {};
+        for (const [name, value] of Object.entries(init?.headers ?? {})) {
+            given[name.toLowerCase()] = String(value);
+        }
+        return new Response('{}', { status: 401, statusText: 'Unauthorized', headers: { 'content-type': 'application/json' } });
+    };
+    const point = { parts: [], args: { params: [] }, params: [], alias: {}, transform: {} };
+    const answer = async (options) => {
+        const client = new __1.DotwaveSDK({ base: BASE, system: { fetch }, ...options });
+        const utility = client.utility();
+        const ctx = utility.makeContext({ opname: 'list', point }, client._rootctx);
+        for (const step of [utility.makeSpec, utility.makeRequest, utility.makeResponse]) {
+            const out = await step(ctx);
+            if (out instanceof Error)
+                throw out;
+        }
+        (0, node_assert_1.strictEqual)(ctx.result?.err?.code, 'request_status', String(ctx.result?.err?.message));
+        (0, node_assert_1.strictEqual)(ctx.result?.status, 401);
+        return String(ctx.result.err.message);
+    };
+    const bare = 'request: 401: Unauthorized';
+    const named = needs.join(' and ');
+    const unset = (names) => ': the ' + names.join(' and ') + (1 < names.length ? ' options are' : ' option is') + ' not set';
+    if (0 === credential.length) {
+        (0, node_assert_1.strictEqual)(await answer({}), 0 === needs.length ? bare : bare + unset(needs));
+        console.log('keyless: 401 names ' + (0 === needs.length ? 'no option' : named));
+        if (1 < needs.length) {
+            const set = needs.slice(1);
+            (0, node_assert_1.strictEqual)(await answer(Object.fromEntries(set.map((name) => [name, 'k1']))), bare + unset(needs.slice(0, 1)));
+            console.log('keyless: 401 with ' + set.join(' and ') + ' set names ' + needs[0]);
+        }
+    }
+    if (0 < needs.length) {
+        (0, node_assert_1.strictEqual)(await answer({ auth: null }), bare + ': auth is switched off for this client');
+        console.log('keyless: 401 with auth off says so');
+    }
+    const keyed = await answer(Object.fromEntries((0 < needs.length ? needs : ['apikey']).map((name) => [name, 'k1'])));
+    (0, node_assert_1.strictEqual)(keyed, bare);
+    console.log('keyless: 401 with a credential reads ' + keyed);
+    if (0 < credential.length) {
+        return;
+    }
+    // The caller's own header under the scheme's name, its first letter upper
+    // case: where it went out, the refusal names no option.
+    const auth = scheme?.auth ?? cfg.options?.auth ?? {};
+    // The config omits the name where it is the default.
+    const lower = String(auth.name ?? (0 < needs.length ? 'authorization' : '')).toLowerCase();
+    if ('header' !== (auth.in ?? 'header') || '' === lower) {
+        console.log("keyless: 401 with the caller's own header: none, the scheme places no header");
+        return;
+    }
+    const own = lower.charAt(0).toUpperCase() + lower.slice(1);
+    let sent = 0;
+    let read = 0;
+    let removed = 0;
+    for (const off of [{}, { auth: null }]) {
+        const said = await answer({ headers: { [own]: 'OWN01' }, ...off });
+        if ('OWN01' === given[lower]) {
+            sent++;
+            (0, node_assert_1.strictEqual)(said, bare, own + ' went out, yet the refusal reads: ' + said);
+            read++;
+        }
+        else {
+            removed++;
+            (0, node_assert_1.ok)(0 === needs.length || said.startsWith(bare + ': '), said);
+        }
+    }
+    console.log("keyless: 401 with the caller's own header: sent " + sent + ', bare ' + read +
+        (0 < removed ? ', removed ' + removed : ''));
+});
+//# sourceMappingURL=construction.test.js.map

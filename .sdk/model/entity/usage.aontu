@@ -1,0 +1,234 @@
+# Entity: usage
+
+main: kit: entity: usage: {
+
+  alias: field: {}
+
+  fields: {
+    cost_usd: {
+      h: "Cost Usd"
+      n: "cost_usd"
+      r: true
+      t: "`$NUMBER`"
+    }
+    key: {
+      h: "Key"
+      n: "key"
+      r: true
+      t: "`$STRING`"
+    }
+    usage: {
+      h: "Usage"
+      n: "usage"
+      r: true
+      t: "`$OBJECT`"
+    }
+  }
+
+  name: "usage"
+  op: {
+    list: {
+      name: "list"
+      points: [
+        {
+          co: {
+            id: "GET /v1/usage"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            query: [
+              {
+                explode: true
+                k: "query"
+                n: "from"
+                or: "from"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                ex: "day"
+                explode: true
+                k: "query"
+                n: "group_by"
+                or: "group_by"
+                r: false
+                style: "form"
+                t: "`$STRING`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "to"
+                or: "to"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/usage"
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "usage"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body.data`"
+          }
+        }
+      ]
+    }
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /v1/usage/export"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            query: [
+              {
+                explode: true
+                k: "query"
+                n: "from"
+                or: "from"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+              {
+                explode: true
+                k: "query"
+                n: "to"
+                or: "to"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/usage/export"
+          q: {
+            "$action": "export"
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "usage"
+            }
+            {
+              lit: "export"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+        {
+          co: {
+            id: "GET /v1/usage/llm"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "required"
+          g: {
+            header: [
+              {
+                explode: false
+                k: "header"
+                n: "x_api_key"
+                or: "x-api-key"
+                r: false
+                style: "simple"
+                t: "`$ANY`"
+              }
+            ]
+            query: [
+              {
+                explode: true
+                k: "query"
+                n: "since"
+                or: "since"
+                r: false
+                style: "form"
+                t: "`$ANY`"
+              }
+            ]
+          }
+          m: "GET"
+          o: "/v1/usage/llm"
+          q: {
+            "$action": "llm"
+          }
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "usage"
+            }
+            {
+              lit: "llm"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+
+
+}

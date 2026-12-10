@@ -1,0 +1,27 @@
+# FileNormalizedMeterEventFlow
+
+main: kit: flow: FileNormalizedMeterEventFlow:
+{
+  entity: "normalized_meter_event",
+  kind: "file",
+  name: "FileNormalizedMeterEventFlow",
+  step: [
+    {
+      f: [
+        {
+          action: "",
+          content: "bytes",
+          dir: "get",
+          via: "slot"
+        }
+      ],
+      i: {
+        ref: "normalized_meter_event_ref01",
+        suffix: "_tf0"
+      }
+
+      o: "load"
+    }
+  ],
+  "key$": "FileNormalizedMeterEventFlow"
+}

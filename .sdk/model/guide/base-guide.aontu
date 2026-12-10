@@ -1,0 +1,81 @@
+# Generated from the API definition and overwritten on every build: do not
+# edit this file. Put customizations in the guide entry file, which includes
+# this one and overrides its defaults:
+#   guide.aontu
+
+guide: {
+  metrics: count: entity: 8
+  metrics: count: path: 12
+  metrics: count: method: 13
+
+  entity: client_secret: {
+    path: "/v1/live/client_secrets": {
+      op: create: method: *POST
+    }
+    path: "/v1/realtime/client_secrets": {
+      action: "realtime": {}
+      op: create: method: *POST
+    }
+  }
+
+  entity: completion: {
+    path: "/v1/chat/completions": {
+      op: create: method: *POST
+    }
+  }
+
+  entity: model: {
+    path: "/v1/models": {
+      op: list: method: *GET
+      op: list: transform: res: *("`body.data`")|top
+    }
+  }
+
+  entity: normalized_meter_event: {
+    path: "/v1/usage/normalized-meter-events": {
+      op: load: method: *GET
+    }
+  }
+
+  entity: openapi: {
+    path: "/v1/openapi.json": {
+      op: load: method: *GET
+    }
+  }
+
+  entity: project: {
+    path: "/v1/project": {
+      op: load: method: *GET
+    }
+  }
+
+  entity: session: {
+    path: "/v1/sessions": {
+      op: list: method: *GET
+      op: list: transform: res: *("`body.data`")|top
+      op: list: transform: page: cursor: *("`body.next_cursor`")|top
+      op: list: transform: page: more: *("`body.has_more`")|top
+    }
+    path: "/v1/sessions/{session_id}": {
+      rename: param: "session_id": *"id"
+      op: load: method: *GET
+      op: remove: method: *DELETE
+    }
+  }
+
+  entity: usage: {
+    path: "/v1/usage": {
+      op: list: method: *GET
+      op: list: transform: res: *("`body.data`")|top
+    }
+    path: "/v1/usage/export": {
+      action: "export": {}
+      op: load: method: *GET
+    }
+    path: "/v1/usage/llm": {
+      action: "llm": {}
+      op: load: method: *GET
+    }
+  }
+
+}

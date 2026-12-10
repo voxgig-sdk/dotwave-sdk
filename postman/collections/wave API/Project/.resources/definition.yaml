@@ -1,0 +1,17 @@
+$kind: collection
+id: bf9b4247-d790-5799-87e0-7c905c287efd
+description: |-
+  The project the key belongs to: its enabled models, its limits and the month's spend so far.
+
+  The **project** entity. Its requests address one record by `{{project_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+  | `account_id` | string | yes |  |
+  | `current_month_spend_usd` | number | yes |  |
+  | `enabled_models` | array | yes |  |
+  | `id` | string | yes |  |
+  | `limits` | object | yes |  |
+  | `name` | string | yes |  |
+  | `object` | string | yes |  |
+order: 6000

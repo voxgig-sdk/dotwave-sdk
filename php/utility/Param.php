@@ -1,0 +1,238 @@
+<?php
+declare(strict_types=1);
+
+// Dotwave SDK utility: param
+
+require_once __DIR__ . '/../core/Helpers.php';
+
+/**
+ * @phpstan-type ParamDef array{name: string, orig: string, type: string, kind: string, reqd: bool, example?: mixed}
+ */
+class DotwaveParam
+{
+    /**
+     * @param ParamDef $paramdef one entry of the point's args.params
+     * @return mixed
+     */
+    public static function call(DotwaveContext $ctx, array $paramdef): mixed
+    {
+        $key = $paramdef['name'];
+
+        $akey = self::alias($ctx->point, $key);
+        if ($ctx->spec && $akey !== '' &&
+            self::absent(\Voxgig\Struct\Struct::getprop($ctx->reqmatch, $key)) &&
+            self::absent(\Voxgig\Struct\Struct::getprop($ctx->match, $key))) {
+            $ctx->spec->alias_map[$akey] = $key;
+        }
+
+        return self::value($ctx, $ctx->point, $key);
+    }
+
+    // The name a point gives a parameter in the call, if it renames it.
+    public static function alias(mixed $point, string $key): string
+    {
+        if ($point) {
+            $alias_map = DotwaveHelpers::to_map(\Voxgig\Struct\Struct::getprop($point, 'alias'));
+            if ($alias_map) {
+                $ak = \Voxgig\Struct\Struct::getprop($alias_map, $key);
+                if (is_string($ak)) {
+                    return $ak;
+                }
+            }
+        }
+        return '';
+    }
+
+    private static function absent(mixed $val): bool
+    {
+        return $val === null || $val === '__UNDEFINED__';
+    }
+
+    // The value the call or its entity gives a point's parameter, under its
+    // name or the point's alias for it, else the client's default for a
+    // declared one.
+    /**
+     * @param DotwaveContext $ctx
+     * @param array<string, mixed>|null $point
+     * @param string $key
+     * @return mixed
+     */
+    public static function value(DotwaveContext $ctx, mixed $point, string $key): mixed
+    {
+        $akey = self::alias($point, $key);
+
+        $val = \Voxgig\Struct\Struct::getprop($ctx->reqmatch, $key);
+        if (self::absent($val)) {
+            $val = \Voxgig\Struct\Struct::getprop($ctx->match, $key);
+        }
+
+        if (self::absent($val) && $akey !== '') {
+            $val = \Voxgig\Struct\Struct::getprop($ctx->reqmatch, $akey);
+        }
+
+        if (self::absent($val)) {
+            $val = \Voxgig\Struct\Struct::getprop($ctx->reqdata, $key);
+        }
+        if (self::absent($val)) {
+            $val = \Voxgig\Struct\Struct::getprop($ctx->data, $key);
+        }
+
+        if (self::absent($val) && $akey !== '') {
+            $val = \Voxgig\Struct\Struct::getprop($ctx->reqdata, $akey);
+            if (self::absent($val)) {
+                $val = \Voxgig\Struct\Struct::getprop($ctx->data, $akey);
+            }
+        }
+
+        if (self::absent($val) && $point) {
+            $pl = \Voxgig\Struct\Struct::getpath($point, 'args.params');
+            foreach (is_array($pl) ? $pl : [] as $pd) {
+                if ($key === \Voxgig\Struct\Struct::getprop($pd, 'name')) {
+                    $orig = \Voxgig\Struct\Struct::getprop($pd, 'orig');
+                    $val = self::paramDefault($ctx, $key, is_string($orig) ? $orig : null);
+                    break;
+                }
+            }
+        }
+
+        return self::absent($val) ? null : $val;
+    }
+
+    // The client's params option for a parameter, under the model's name for
+    // it, else the API's.
+    /**
+     * @param DotwaveContext $ctx
+     * @param string $name
+     * @param ?string $orig
+     * @return mixed
+     */
+    public static function paramDefault(DotwaveContext $ctx, string $name, ?string $orig = null): mixed
+    {
+        $params = \Voxgig\Struct\Struct::getprop($ctx->options, 'params');
+
+        $val = \Voxgig\Struct\Struct::getprop($params, $name);
+
+        if (self::absent($val) && null !== $orig && '' !== $orig) {
+            $val = \Voxgig\Struct\Struct::getprop($params, $orig);
+        }
+
+        return self::absent($val) ? null : $val;
+    }
+
+    private static ?\WeakMap $modelNames = null;
+
+    // The model's names for each name the API gives a path parameter, sorted,
+    // from every point the config declares. Derived once per client.
+    private static function modelNames(DotwaveContext $ctx): array
+    {
+        $client = $ctx->client;
+        if (is_object($client)) {
+            self::$modelNames ??= new \WeakMap();
+            if (isset(self::$modelNames[$client])) {
+                return self::$modelNames[$client];
+            }
+        }
+
+        $found = [];
+        $entities = \Voxgig\Struct\Struct::getprop($ctx->config, 'entity');
+        foreach (is_array($entities) ? $entities : [] as $entity) {
+            $ops = \Voxgig\Struct\Struct::getprop($entity, 'op');
+            foreach (is_array($ops) ? $ops : [] as $op) {
+                $points = \Voxgig\Struct\Struct::getprop($op, 'points');
+                foreach (is_array($points) ? $points : [] as $point) {
+                    $pl = \Voxgig\Struct\Struct::getpath($point, 'args.params');
+                    foreach (is_array($pl) ? $pl : [] as $pd) {
+                        $name = \Voxgig\Struct\Struct::getprop($pd, 'name');
+                        $orig = \Voxgig\Struct\Struct::getprop($pd, 'orig');
+                        if (is_string($name) && '' !== $name && is_string($orig) && '' !== $orig) {
+                            $found[$orig][$name] = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        $names = [];
+        foreach ($found as $orig => $named) {
+            $list = array_map('strval', array_keys($named));
+            sort($list, SORT_STRING);
+            $names[$orig] = $list;
+        }
+
+        if (is_object($client)) {
+            self::$modelNames[$client] = $names;
+        }
+        return $names;
+    }
+
+    // The client's params option for a placeholder of a direct call's path,
+    // which has no point to name its parameter: under the first model name the
+    // API's name stands for, in sorted order, that the option holds, else the
+    // API's.
+    private static function directDefault(DotwaveContext $ctx, string $name): mixed
+    {
+        foreach (self::modelNames($ctx)[$name] ?? [] as $model) {
+            $val = self::paramDefault($ctx, $model);
+            if (null !== $val) {
+                return $val;
+            }
+        }
+        return self::paramDefault($ctx, $name);
+    }
+
+    // A direct call's path parameters: the call's own, and the client's params
+    // option for each other placeholder its path names.
+    /**
+     * @param DotwaveContext $ctx
+     * @param string $path
+     * @param ?array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    public static function directParams(DotwaveContext $ctx, string $path, ?array $params): array
+    {
+        $out = $params ?? [];
+
+        preg_match_all('/\{([^{}\/]+)\}/', $path, $found);
+        foreach ($found[1] as $name) {
+            if (self::absent($out[$name] ?? null)) {
+                $val = self::directDefault($ctx, $name);
+                if (null !== $val) {
+                    $out[$name] = $val;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    // The arguments a point declares in one location, query or header, each
+    // with the name it travels under and the value this call passes in its
+    // match or else its data. Unlike a path parameter, the entity's stored
+    // match and data never supply one.
+    /**
+     * @param DotwaveContext $ctx
+     * @param string $kind
+     * @return list<array{0: string, 1: string, 2: mixed}>
+     */
+    public static function callArgs(DotwaveContext $ctx, string $kind): array
+    {
+        $defs = $ctx->point ? \Voxgig\Struct\Struct::getpath($ctx->point, 'args.' . $kind) : null;
+        $out = [];
+        foreach (is_array($defs) ? $defs : [] as $ad) {
+            $name = \Voxgig\Struct\Struct::getprop($ad, 'name');
+            if (!is_string($name) || '' === $name) {
+                continue;
+            }
+            $wire = \Voxgig\Struct\Struct::getprop($ad, 'orig');
+            if (!is_string($wire) || '' === $wire) {
+                $wire = $name;
+            }
+            $val = \Voxgig\Struct\Struct::getprop($ctx->reqmatch ?? [], $name);
+            if (null === $val) {
+                $val = \Voxgig\Struct\Struct::getprop($ctx->reqdata ?? [], $name);
+            }
+            $out[] = [$name, $wire, $val];
+        }
+        return $out;
+    }
+}

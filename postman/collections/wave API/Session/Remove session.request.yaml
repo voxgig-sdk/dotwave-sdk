@@ -1,0 +1,22 @@
+$kind: http-request
+id: "7d3225e5-84de-57e8-a2ef-ee0af3910c12"
+description: |-
+  The `remove` operation of **session**.
+
+  SDK: `client.Session().remove({ id: "example_id" })`
+url: "{{base}}/v1/sessions/:session_id"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: session_id
+    value: "{{session_id}}"
+    description: The session this request addresses.
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code < 300) {
+        pm.collectionVariables.unset("session_id")
+      }
+    language: text/javascript
+order: 3000

@@ -1,0 +1,18 @@
+$kind: http-request
+id: "5eab5771-2715-5d01-b8fd-8df60469555a"
+description: |-
+  The `export` action of **usage**, a route of its `load` operation.
+
+  SDK: `client.Usage().load({ $action: "export" })`
+url: "{{base}}/v1/usage/export"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: from
+    value: ""
+    disabled: true
+  - key: to
+    value: ""
+    disabled: true
+order: 2000

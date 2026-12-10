@@ -1,0 +1,4 @@
+$kind: collection
+id: fcd221b2-aada-5cba-a42c-77dd428070e0
+description: "The `BasicClientSecretFlow` flow of **client_secret**."
+order: 1000

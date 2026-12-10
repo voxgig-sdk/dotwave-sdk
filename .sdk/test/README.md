@@ -1,0 +1,200 @@
+# Test corpus
+
+Every generated SDK's own test suite reads `test.json` in this folder and
+runs it against that SDK. `test.json` is compiled from `test.aontu`, which
+includes the three families below. After editing a source here, recompile it
+from `.sdk`:
+
+```sh
+npm run test-model
+```
+
+`npm run generate` compiles it as well. The targets execute `test.json`, not
+the `.aontu` sources, so an edit that is not recompiled runs nowhere.
+
+| Folder | Section of `test.json` | What it pins |
+| --- | --- | --- |
+| `struct/` | `struct` | the struct library every SDK carries |
+| `primary/` | `primary` | the utility functions every operation goes through: `makeUrl`, `prepareAuth`, `makePoint` and the rest |
+| `feature/` | `feature` | what a feature does, driven through a real generated client |
+
+Each folder's index (`primary/primary-test-index.aontu`,
+`feature/feature-test-index.aontu`) registers its fixtures: a fixture the
+index does not name never reaches `test.json`.
+
+## Primary cases
+
+One fixture per utility function, each a `basic: set` list. Every target's
+primary-utility runner calls that function on each entry's `in` and compares
+what comes back with `out`, or, with `match`, checks only the paths it names.
+A section with no cases yet says why, in data, as `basic: pending: '<reason>'`,
+and every runner carries the same names on its PENDING list. A section that
+compiles to zero cases without one fails.
+
+### The body codec sections
+
+Four fixtures carry a section beside `basic` for the body codecs:
+`prepareBody` has `form`, `multipart` and `raw`, `makeFetchDef` has
+`encoded`, `resultBody` has `raw`, and `clean` has `binary`. The runners of
+the ts, js, go, py, rb, php, perl, java, ocaml, rust, scala and zig targets
+read them. A runner skips a section its project's `test.json` lacks, and
+skips `prepareBody.form`, `prepareBody.multipart` and `resultBody.raw` in an
+SDK generated without that codec, which is one whose model has no point that
+sends or answers such a body. An empty section fails.
+
+Each entry names itself with `name`, passes its context as `ctx`, or as the
+first of `args`, and asserts with `out`, `err` or `match`. Bytes are written
+as latin1 text, one character to a byte, and no string may hold U+0000,
+because the c target's reader refuses a `test.json` that does.
+
+| Marker | Stands for |
+| --- | --- |
+| `{ 'source$': '<bytes>' }` | A source built by the SDK's `binary.bytes`, with the `name` and `type` written beside it. With `blob: true`, the ts and js runners build it from a `Blob`. |
+| `{ 'bytes$': '<bytes>' }` | Those bytes, held as the target holds bytes. |
+| `'spec$'` | As the second of `args` in `clean.binary`, the context's own `spec`. That spec holds only `headers` and `body`, since some runners pass on no more. |
+
+A `prepareBody` runner fixes the multipart boundary to `BOUNDARY` and answers
+`{ type, body }`: the content type `prepareBody` set, if any, and the body as
+latin1 text. A `resultBody.raw` entry asserts with `match` on the context: a
+text body at `ctx.result.body.$body`, the bytes of a binary read at
+`ctx.ctrl.transfer.bytes`. A `makeFetchDef.encoded` spec carries `base` and
+`path` beside the `url` they join to, because the rust and zig runners build
+the URL rather than take it.
+
+The rust and zig data cannot hold a source, so their runners skip three
+entries by name: `multipart: a source nested in other data is refused`,
+`multipart: a source in the match is refused` and `a source in a record`.
+Renaming one makes those runners run an entry they cannot state.
+
+## Feature cases
+
+A feature fixture is `feature/<name>.aontu`, registered in
+`feature-test-index.aontu` as `feature: <name>: @"./<name>.aontu"`. The
+feature corpus runners of the ts, js, go, py, rb, php, perl and java targets
+run every section in `test.json` whose feature the SDK was generated with; the
+other targets have no feature corpus runner yet. A project can add a section
+of its own beside these, since the runners read the section names from
+`test.json`.
+
+```
+basic: set: [
+  {
+    name: 'a transient failure is retried until the transport answers'
+    feature: [
+      { name: 'netsim', active: true, failTimes: 2, failStatus: 503 }
+      { name: 'retry', active: true, retries: 3, minDelay: 1, jitter: false }
+    ]
+    op: [ { op: '#OP1' } ]
+    out: { attempts: 2 }
+  }
+]
+```
+
+Everything in a case is data. The runner builds a client with the case's
+features, scripts its transport from `res`, runs the steps in `op`, and
+compares `out` with the client's own record of the section's feature,
+`client._<name>`. A callback option is data too: the case writes `#SINK`
+where the option takes a function, and lists under `sink` what that function
+was called with. A case with `refused` builds no client at all.
+
+### A case
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Names the case in every skip and failure message. |
+| `feature` | The client's `feature` option, as a list of `{ name, active, ...options }`. Position is the order features are added, which is the order a transport wrapper nests in, so a case that depends on it (cost inside the cache) states it. |
+| `refused` | Building the client from `feature` fails, with an error whose message contains this text, such as the name of a misspelt option. No step runs, so a refused case carries only `name` and `feature` beside it. |
+| `res` | The scripted transport's answers, used in order. The last one repeats, so a case need not count attempts. |
+| `ctrl` | One control object that every step without a `ctrl` of its own shares, as the pages of a paging walk do. |
+| `op` | The steps, run in order. |
+| `sent` | Every request the transport received, in order. |
+| `sink` | Every value the case's `#SINK` and `#FAILSINK` functions were called with, in order, matched item by item as a list in `out` is. |
+| `pace` | `{ ms, max }`: at most `max` requests reached the transport in any window of `ms` milliseconds. |
+| `out` | What `client._<name>` holds after the last step. A map names only the fields it is about; a list matches item by item and must have the same length. |
+
+### A scripted answer, in `res`
+
+| Field | Meaning |
+| --- | --- |
+| `status` | The HTTP status, 200 when absent. |
+| `headers` | The response headers. |
+| `body` | The JSON body, `{}` when absent. |
+| `throw` | `true`: the transport fails instead of answering. |
+| `cut` | `true`: the body breaks off before its end, as a dropped connection leaves it. |
+| `delay` | Milliseconds before the answer. A target whose transport takes the call's cancel signal cuts it short. |
+
+### A step, in `op`
+
+| Field | Meaning |
+| --- | --- |
+| `op` | The operation, as a token (below). |
+| `err` | `true`: the call fails. A string: it fails with that error code. Absent: it succeeds. |
+| `ctrl` | The call's own control, such as `{ actor: 'user:42' }`. |
+| `args` | The operation's first argument, such as `{ id: 'corpus-item' }`. |
+| `headers` | Request headers added to the client's own for this call alone. |
+| `wait` | Milliseconds slept before the call. |
+| `cancel` | Milliseconds after the call starts at which it is cancelled. |
+| `within` | Milliseconds from its start within which the call settles. |
+| `together` | How many overlapping calls the step makes, each held to `err` and `within`. |
+| `stream` | `true`: the operation is read through the entity's `stream()`. |
+| `items` | With `stream`, how many items it yields. |
+
+### An expected request, in `sent`
+
+Each entry is one request, in the order the transport received them: `path`,
+compared without its leading slash, and `query`, the whole query as a map of
+strings. An empty entry asserts only that the request was sent, and
+`sent: []` that none was.
+
+### Tokens
+
+A shared case cannot name an entity, because the SDKs that run it have none
+in common. It names operations by token instead, and the runner finds each
+on the generated client: by calling the candidates against a plain 200 with
+no feature on and no arguments, or, for `#ACTION`, by reading the client's
+config. A token stands for the same thing everywhere in the case, map keys
+included, as in `rates: { '#OP1': 0.25 }`. A step's `op` names an operation;
+`#ACTNAME`, `#ACCEPT`, `#SINK` and `#FAILSINK` stand for values instead.
+
+| Token | Stands for |
+| --- | --- |
+| `#OP1`, `#OP2` | Two distinct operations that complete with no arguments, reads first. |
+| `#READ` | A `list` or `load` of an entity that also has a write. |
+| `#WRITE` | A `create`, `update`, `patch` or `remove` of that entity. |
+| `#ITEM` | An `update`, `patch` or `remove` of that entity that completes with `args: { id: 'corpus-item' }`. |
+| `#OTHER` | The first of `#OP1` and `#OP2` whose entity is not that of `#READ`. |
+| `#ACTION` | An operation with an action that every endpoint carrying it needs a field for. |
+| `#ACTNAME` | That action's name, passed as `args: { '$action': '#ACTNAME' }`. |
+| `#ALT` | An operation whose one endpoint declares a response type beside its first, and which completes with no arguments. |
+| `#ACCEPT` | That second response type, as in `ctrl: { accept: '#ACCEPT' }`. |
+| `#SINK` | A function for a callback option, which keeps every value it is called with for `sink`. It is read only as a whole option value in `feature`. |
+| `#FAILSINK` | The same function, failing on every call after it keeps the value. |
+
+### What a runner reports
+
+A runner skips a case it cannot drive, by name and with the first reason that
+applies:
+
+| The case needs | The runner prints |
+| --- | --- |
+| more operations than complete with no arguments | `skip "<case>": needs N operations, this SDK offers M` |
+| `#READ`, `#WRITE`, `#ITEM` or `#OTHER`, where no entity has both a read and a write | `skip "<case>": needs a read and a write of one entity, this SDK offers none` |
+| an `#ITEM` or `#OTHER` the SDK cannot drive, or an endpoint token for an endpoint the SDK does not have: `#ACTION` or `#ACTNAME` without such an action, `#ALT` or `#ACCEPT` without such a response type | `skip "<case>": needs <token>, which this SDK cannot drive` |
+| a feature the SDK was not generated with | `skip "<case>": needs the <feature> feature, which this SDK does not generate` |
+
+A section whose own feature the SDK lacks prints
+`feature.<name>: inert (this SDK does not generate the feature)`. Every
+section that runs prints
+`feature.<name>: ran N of M case(s) against K operation(s)`, where a refused
+case counts as run, and fails when no case ran. The ts and js runners also
+fail a case that leaves a new property on `Object` or `Object.prototype`. A
+`test.json` with no `feature` section skips them all.
+
+A section that runs but leaves part of its subject to each target's own
+suites says why beside `basic`, as `partial: '<reason>'`. A callback option is
+not such a subject, since a case writes it as `#SINK`. A function whose own
+behaviour is the subject, such as an injected clock, is one.
+
+In create-sdkgen, `test/corpus.test.ts` checks these sources: every fixture
+compiles and is registered, `test.json` matches them, and every case uses
+only the fields and tokens above, each where a runner reads it.

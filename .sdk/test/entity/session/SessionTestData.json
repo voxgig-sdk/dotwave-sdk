@@ -1,0 +1,98 @@
+{
+  "existing": {
+    "session": {
+      "SESSION00": {
+        "admitted_at": "sa0",
+        "close_reason": "sa1",
+        "closed_at": "sa2",
+        "configuration": {},
+        "connected_at": "sa4",
+        "created_at": 165,
+        "expires_at": 166,
+        "id": "SESSION00",
+        "metadata": {},
+        "model": "sa9",
+        "object": "saa",
+        "pool": "sab",
+        "project_id": "PROJECT01",
+        "region": "sad",
+        "status": "sae",
+        "usage": {}
+      },
+      "SESSION01": {
+        "admitted_at": "s140",
+        "close_reason": "s141",
+        "closed_at": "s142",
+        "configuration": {},
+        "connected_at": "s144",
+        "created_at": 325,
+        "expires_at": 326,
+        "id": "SESSION01",
+        "metadata": {},
+        "model": "s149",
+        "object": "s14a",
+        "pool": "s14b",
+        "project_id": "PROJECT01",
+        "region": "s14d",
+        "status": "s14e",
+        "usage": {}
+      },
+      "SESSION02": {
+        "admitted_at": "s1e0",
+        "close_reason": "s1e1",
+        "closed_at": "s1e2",
+        "configuration": {},
+        "connected_at": "s1e4",
+        "created_at": 485,
+        "expires_at": 486,
+        "id": "SESSION02",
+        "metadata": {},
+        "model": "s1e9",
+        "object": "s1ea",
+        "pool": "s1eb",
+        "project_id": "PROJECT01",
+        "region": "s1ed",
+        "status": "s1ee",
+        "usage": {}
+      }
+    }
+  },
+  "new": {
+    "session": {
+      "session_ref01": {
+        "admitted_at": "s280",
+        "close_reason": "s281",
+        "closed_at": "s282",
+        "configuration": {},
+        "connected_at": "s284",
+        "created_at": 645,
+        "expires_at": 646,
+        "metadata": {},
+        "model": "s289",
+        "object": "s28a",
+        "pool": "s28b",
+        "project_id": "PROJECT01",
+        "region": "s28d",
+        "status": "s28e",
+        "usage": {}
+      }
+    }
+  },
+  "requests": {
+    "GET /v1/sessions": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    },
+    "GET /v1/sessions/{session_id}": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    },
+    "DELETE /v1/sessions/{session_id}": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

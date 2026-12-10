@@ -1,0 +1,15 @@
+$kind: collection
+id: "5f7699cb-c048-5021-a290-39b25d501257"
+description: |-
+  A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.
+
+  The **client_secret** entity. Its requests address one record by `{{client_secret_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+  | `expires_after` | object |  |  |
+  | `expires_at` | integer | yes |  |
+  | `metadata` | object |  |  |
+  | `session` | object | yes |  |
+  | `value` | string | yes |  |
+order: 1000

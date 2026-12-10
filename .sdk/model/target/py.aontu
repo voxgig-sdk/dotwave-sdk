@@ -1,0 +1,49 @@
+
+main: kit: target: py: {
+
+  title: Python
+  ext: py
+  comment: line: "#"
+  module: name: 'dotwave'
+  base: 'node_modules/@voxgig/sdkgen/project/.sdk'
+  package: '@voxgig/sdkgen'
+  srcfeature: false
+
+  codec: tier: 'resumable'
+
+  # Applicability (docs/design/feature-tags.md). A vendored sekreto port
+  # lives in this target's feature container (tm/py/pkg/feature/secrets/),
+  # so a feature that resolves secrets through sekreto can apply here; `sign`:
+  # it carries the hmac signer.
+  provides: { sekreto: true, schema: true, binary: true, sign: true }
+  sign: digest: ['sha256', 'sha512']
+
+  # Files earlier toolchains generated that this target has RETIRED
+  # (vendor-tag rollout): the struct-corpus runner (test/runner.py is
+  # support-only and RETAINED). `doctor` reports leftovers; `doctor
+  # prune` deletes them.
+  superseded: [
+    'test/struct_runner.py'
+  ]
+
+  deps: &: {
+    kind: *'prod' | string
+  }
+}
+
+
+main: kit: feature: &: target: py: deps: &: {
+  kind: *'prod' | string
+}
+
+
+main: kit: target: py: publish: {
+  registry: {
+    name: 'pypi'
+    url: 'https://pypi.org'
+    vault: { recipe: 'pypi', alias: 'pypi' }
+  }
+}
+
+
+main: kit: target: py: make: unix: ['clean', 'publish']

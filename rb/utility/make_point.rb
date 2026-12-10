@@ -1,0 +1,231 @@
+# Dotwave SDK utility: make_point
+require_relative 'struct/voxgig_struct'
+require_relative '../core/helpers'
+require_relative '../core/error'
+require_relative 'param'
+require_relative 'prepare_method'
+require_relative 'op_key'
+require_relative 'binary'
+module DotwaveUtilities
+  # The path parameters of a point that neither the call nor the entity gives
+  # a value for, looked up as prepare_params looks them up.
+  # @param ctx [DotwaveContext]
+  # @param point [Hash]
+  # @return [Array<String>]
+  def self.unfilled_params(ctx, point)
+    parts = DotwaveStruct.getprop(point, "parts")
+    return [] unless parts.is_a?(Array)
+    parts.each_with_object([]) do |part, missing|
+      found = part.to_s.match(/\A\{([^{}\/]+)\}\z/)
+      missing << found[1] if found && param_value(ctx, point, found[1]).nil?
+    end
+  end
+
+  # @param point [Hash]
+  # @return [Array<String>]
+  def self.path_params(point)
+    params = DotwaveStruct.getpath(point, "args.params")
+    (params.is_a?(Array) ? params : []).map { |pd| DotwaveStruct.getprop(pd, "name") }
+      .select { |name| name.is_a?(String) }
+  end
+
+  # Whether the call or its entity holds a select.exist key of a point: one of
+  # the point's path parameters wherever param() would find it, any other key
+  # in the call's argument or the entity's selector.
+  # @return [Boolean]
+  def self.point_key_present(ctx, reqselector, selector, point, key)
+    return !param_value(ctx, point, key).nil? if path_params(point).include?(key)
+    !DotwaveStruct.getprop(reqselector, key).nil? || !DotwaveStruct.getprop(selector, key).nil?
+  end
+
+  # How many of a point's path parameters the call's own argument names, under
+  # the parameter's name or the point's alias for it.
+  # @return [Integer]
+  def self.point_named(reqselector, point)
+    path_params(point).count do |name|
+      akey = param_alias(point, name)
+      !DotwaveStruct.getprop(reqselector, name).nil? ||
+        (akey && "" != akey && !DotwaveStruct.getprop(reqselector, akey).nil?)
+    end
+  end
+
+  # Once the point is known, a body of bytes it answers is refused and the
+  # sources its binary fields carry are lifted out of the data.
+  # @param ctx [DotwaveContext]
+  # @return [Array(Hash, nil), Array(nil, DotwaveError)]
+  MakePoint = ->(ctx) {
+    point, err = DotwaveUtilities::SelectPoint.call(ctx)
+    return nil, err if err
+    err = DotwaveUtilities.bytes_refused(ctx) || DotwaveUtilities.lift_sources(ctx)
+    return nil, err if err
+    return point, nil
+  }
+
+  # @param ctx [DotwaveContext]
+  # @return [Array(Hash, nil), Array(nil, DotwaveError)]
+  SelectPoint = ->(ctx) {
+    if ctx.out["point"]
+      preset = ctx.out["point"]
+      # A feature may short-circuit endpoint resolution by placing an error
+      # in ctx.out["point"] (e.g. an rbac denial): surface it as the error
+      # tuple slot so the operation fails before any network use.
+      return nil, preset if preset.is_a?(DotwaveError)
+      ctx.point = preset
+      return ctx.point, nil
+    end
+
+    op = ctx.op
+    options = ctx.options
+
+    allow_op = DotwaveStruct.getpath(options, "allow.op")
+    unless DotwaveUtilities.op_keys(ctx).any? { |key| DotwaveUtilities.allowed(allow_op, key) }
+      action = DotwaveUtilities.op_action(ctx)
+      return nil, ctx.make_error("point_op_allow",
+        "Operation \"#{op.name}#{action.nil? ? '' : ':' + action}\" not allowed by SDK option allow.op value: \"#{allow_op}\"")
+    end
+
+    if op.points.empty?
+      return nil, ctx.make_error("point_no_points",
+        "Operation \"#{op.name}\" has no endpoint definitions.")
+    end
+
+    reqselector = op.input == "data" ? ctx.reqdata : ctx.reqmatch
+    selector = op.input == "data" ? ctx.data : ctx.match
+
+    # A lone point still needs the call's action to agree with its own; the
+    # selection below refuses a mismatch either way.
+    if op.points.length == 1 &&
+        DotwaveStruct.getprop(reqselector, "$action") ==
+          DotwaveStruct.getprop(DotwaveStruct.getprop(op.points[0], "select"), "$action")
+      ctx.point = op.points[0]
+    else
+      # Of the points the call satisfies, the one whose path it names most
+      # closely; the first of equals.
+      point = nil
+      best = -1
+      op.points.each do |p|
+        select_def = DotwaveHelpers.to_map(DotwaveStruct.getprop(p, "select"))
+        found = true
+
+        if selector && select_def
+          exist = DotwaveStruct.getprop(select_def, "exist")
+          if exist.is_a?(Array)
+            exist.each do |ek|
+              unless DotwaveUtilities.point_key_present(ctx, reqselector, selector, p, ek.to_s)
+                found = false
+                break
+              end
+            end
+          end
+        end
+
+        if found
+          req_action = DotwaveStruct.getprop(reqselector, "$action")
+          select_action = DotwaveStruct.getprop(select_def, "$action")
+          found = false if req_action != select_action
+        end
+
+        if found
+          score = DotwaveUtilities.point_named(reqselector, p)
+          if best < score
+            point = p
+            best = score
+          end
+        end
+      end
+      matched = -1 < best
+
+      # select.exist can list more than the params needed to pick a point, so
+      # nothing matches — fall back to the entity's own route rather than
+      # whichever point came last.
+      unless matched
+        # A request naming an action reaches here only because that action's
+        # own point failed its exist test, so it is unbuildable whatever we
+        # pick. Refuse it BEFORE choosing a fallback: the guard below
+        # compares the chosen point's $action and would wave the request
+        # through whenever the fallback lands on the action point itself.
+        req_action = reqselector ? DotwaveStruct.getprop(reqselector, "$action") : nil
+        if req_action
+          acting = op.points.select { |cand|
+            req_action == DotwaveStruct.getprop(DotwaveStruct.getprop(cand, "select"), "$action")
+          }
+          if acting.empty?
+            return nil, ctx.make_error("point_action_invalid",
+              "Operation \"#{op.name}\" action \"#{DotwaveStruct.stringify(req_action)}\" is not valid.")
+          end
+          missing = []
+          acting.each do |cand|
+            exist = DotwaveStruct.getprop(DotwaveStruct.getprop(cand, "select"), "exist")
+            (exist.is_a?(Array) ? exist : []).each do |ek|
+              key = ek.to_s
+              next if DotwaveUtilities.point_key_present(ctx, reqselector, selector, cand, key)
+              missing << key unless missing.include?(key)
+            end
+          end
+          return nil, ctx.make_error("point_no_match",
+            "Operation \"#{op.name}\" action \"#{DotwaveStruct.stringify(req_action)}\" has no " \
+            "endpoint whose required fields are all given (missing: #{missing.join(', ')}).")
+        end
+
+        # A terminal parameter marks a record route (/boards/{id}); a
+        # cross-reference ends in the relationship's name
+        # (/posts/{id}/author). Failing that, the shallower path wins.
+        parts_len = ->(p) {
+          parts = DotwaveStruct.getprop(p, "parts")
+          parts.is_a?(Array) ? parts.length : 0
+        }
+        terminal_param = ->(p) {
+          parts = DotwaveStruct.getprop(p, "parts")
+          parts.is_a?(Array) && parts.length > 0 && parts[-1].to_s.start_with?("{")
+        }
+        own_point = ->(points) {
+          best = points[0]
+          points.each do |p|
+            if terminal_param.call(p) != terminal_param.call(best)
+              best = p if terminal_param.call(p)
+            elsif parts_len.call(p) < parts_len.call(best)
+              best = p
+            end
+          end
+          best
+        }
+
+        # A call without an action falls back to a point without one, as
+        # generation does, and only to a route the call can fill.
+        plain = op.points.select { |p|
+          DotwaveStruct.getprop(DotwaveHelpers.to_map(DotwaveStruct.getprop(p, "select")), "$action").nil?
+        }
+        if plain.empty?
+          return nil, ctx.make_error("point_action_required",
+            "Operation \"#{op.name}\" has only action endpoints; pass $action to choose one.")
+        end
+
+        fillable = plain.select { |p| DotwaveUtilities.unfilled_params(ctx, p).empty? }
+
+        if fillable.empty?
+          missing = DotwaveUtilities.unfilled_params(ctx, own_point.call(plain)).join(", ")
+          return nil, ctx.make_error("point_no_match",
+            "Operation \"#{op.name}\" has no endpoint whose path parameters are all given (missing: #{missing}).")
+        end
+
+        point = own_point.call(fillable)
+      end
+
+      if reqselector
+        req_action = DotwaveStruct.getprop(reqselector, "$action")
+        if req_action && point
+          point_select = DotwaveHelpers.to_map(DotwaveStruct.getprop(point, "select"))
+          point_action = DotwaveStruct.getprop(point_select, "$action")
+          if req_action != point_action
+            return nil, ctx.make_error("point_action_invalid",
+              "Operation \"#{op.name}\" action \"#{DotwaveStruct.stringify(req_action)}\" is not valid.")
+          end
+        end
+      end
+
+      ctx.point = point
+    end
+
+    return ctx.point, nil
+  }
+end

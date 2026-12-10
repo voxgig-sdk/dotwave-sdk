@@ -1,0 +1,10 @@
+$kind: collection
+id: "4f7f79f9-bfa6-56ab-a607-9e6317e6fe95"
+description: |-
+  A model the project can open: list them.
+
+  The **model** entity. Its requests address one record by `{{model_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+order: 3000

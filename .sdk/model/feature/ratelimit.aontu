@@ -1,0 +1,41 @@
+
+main: kit: feature: ratelimit: {
+
+  name: key()
+  title: "Rate limiting"
+  description: "Client-side rate limiting via a token bucket"
+  version: '0.0.1'
+  active: true
+  base: 'node_modules/@voxgig/sdkgen/project/.sdk'
+  package: '@voxgig/sdkgen'
+  transport: 'wrap'
+
+  config: {
+    options: {
+      active: *false | boolean
+      # tokens per second
+      rate: 5
+    }
+  }
+
+  # Ratelimit wraps the transport in init(); it dispatches no pipeline hooks.
+  hook: {}
+}
+
+
+main: kit: feature: ratelimit: config: optspec: {
+  # bucket capacity; `rate` when unset
+  burst: '`$NUMBER`'
+  # injected clock
+  now: '`$FUNCTION`'
+  # injected delay, so a test need not really wait
+  sleep: '`$FUNCTION`'
+}
+
+
+main: kit: feature: ratelimit: option: {
+  rate: desc: 'The tokens added each second.'
+  burst: desc: 'The bucket\'s capacity, so the size of an allowed spike.'
+  now: desc: 'A clock to use in place of the system\'s.'
+  sleep: desc: 'A wait to use in place of a real one.'
+}

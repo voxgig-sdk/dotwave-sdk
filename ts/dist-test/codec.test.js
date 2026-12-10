@@ -1,0 +1,664 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const node_test_1 = require("node:test");
+const node_assert_1 = require("node:assert");
+const node_http_1 = require("node:http");
+const __1 = require("..");
+const index_1 = require("./utility/index");
+const PROBE = new __1.DotwaveSDK({ base: 'http://127.0.0.1:1', auth: null });
+const CONFIG = PROBE._rootctx.config;
+function accessors(client) {
+    const out = {};
+    for (const m of Object.getOwnPropertyNames(Object.getPrototypeOf(client))) {
+        if (!/^[A-Z]/.test(m) || 'function' !== typeof client[m])
+            continue;
+        let inst;
+        try {
+            inst = client[m]();
+        }
+        catch (e) {
+            continue;
+        }
+        if (null != inst && 'string' === typeof inst.name && null != CONFIG.entity[inst.name]) {
+            out[inst.name] = m;
+        }
+    }
+    return out;
+}
+// What a call on a point needs: a value for each path parameter and each
+// field its selector requires (the match), and those with its action (the data).
+function needs(point) {
+    const match = {};
+    for (const part of point.parts || []) {
+        const m = /^\{(.+)\}$/.exec(String(part));
+        if (null != m)
+            match[m[1]] = 'p1';
+    }
+    for (const p of point.args?.params || []) {
+        if ('string' === typeof p?.name)
+            match[p.name] = 'p1';
+    }
+    for (const name of point.select?.exist || []) {
+        match[name] = 'p1';
+    }
+    const action = point.select?.$action;
+    return { match, data: { ...match, ...(null == action ? {} : { $action: action }) } };
+}
+function slotsOf(ename) {
+    const ops = CONFIG.entity[ename]?.op || {};
+    const slots = {};
+    for (const point of ops.load?.points || []) {
+        if ('raw' === point.response?.kind && true === point.response.binary) {
+            const name = point.select?.$action ?? '';
+            slots[name] = slots[name] || { name, write: [] };
+            slots[name].read = slots[name].read || point;
+        }
+    }
+    for (const op of ['update', 'patch', 'create']) {
+        for (const point of ops[op]?.points || []) {
+            if ('raw' !== point.body?.kind || true !== point.body.binary)
+                continue;
+            const name = point.select?.$action ?? '';
+            if ('' === name && null == slots[''])
+                continue;
+            slots[name] = slots[name] || { name, write: [] };
+            slots[name].write.push({ op, point });
+        }
+    }
+    return slots;
+}
+function isSlotWrite(ename, point) {
+    return (slotsOf(ename)[point.select?.$action ?? '']?.write || []).some((w) => w.point === point);
+}
+function content(name) {
+    return Buffer.from('file:' + name + '\u0000ÿ\r\n--', 'latin1');
+}
+// The data a form or multipart point is sent, and the parts it must arrive as.
+function plan(client, body) {
+    const data = {};
+    const expect = [];
+    for (const field of body.fields || []) {
+        const name = field.name;
+        if (true === field.binary) {
+            const type = 'form' === body.kind ? undefined : field.media || 'application/octet-stream';
+            data[name] = client.binary.bytes(new Uint8Array(content(name)), { name: '/local/dir/' + name + '.bin', type });
+            expect.push('form' === body.kind ? { name, value: content(name).toString('latin1') } :
+                { name, file: content(name), filename: name + '.bin', type });
+        }
+        else if (true === field.list) {
+            data[name] = ['a', 'b c'];
+            expect.push({ name, value: 'a' }, { name, value: 'b c' });
+        }
+        else if ('string' === typeof field.join) {
+            data[name] = ['a', 'b'];
+            expect.push({ name, value: 'a' + field.join + 'b' });
+        }
+        else {
+            data[name] = 'v"' + name + '\r\n';
+            expect.push({ name, value: 'v"' + name + '\r\n' });
+        }
+    }
+    return { data, expect };
+}
+function multipart(arrived) {
+    const type = String(arrived.headers['content-type'] || '');
+    const boundary = /boundary=([^;]+)/.exec(type)?.[1];
+    (0, node_assert_1.ok)(null != boundary, 'no boundary in ' + type);
+    const text = arrived.body.toString('latin1');
+    (0, node_assert_1.ok)(text.endsWith('--' + boundary + '--\r\n'), 'the body does not close');
+    const parts = [];
+    for (const chunk of text.split('--' + boundary).slice(1, -1)) {
+        const at = chunk.indexOf('\r\n\r\n');
+        const head = chunk.slice(2, at);
+        const body = chunk.slice(at + 4, -2);
+        const disp = /^Content-Disposition: form-data; name="([^"]*)"(?:; filename="([^"]*)")?$/m.exec(head);
+        (0, node_assert_1.ok)(null != disp, 'a part without a disposition: ' + JSON.stringify(head));
+        const ctype = /^Content-Type: (.*)$/m.exec(head)?.[1];
+        parts.push(null == disp[2] ? { name: disp[1], value: body } :
+            { name: disp[1], file: Buffer.from(body, 'latin1'), filename: disp[2], type: ctype });
+    }
+    return parts;
+}
+function decoded(parts) {
+    return parts.map((p) => null == p.file ? { name: p.name, value: p.value } :
+        { name: p.name, file: p.file.toString('latin1'), filename: p.filename, type: p.type });
+}
+function cases() {
+    const out = [];
+    const acc = accessors(PROBE);
+    for (const ename of Object.keys(CONFIG.entity).sort()) {
+        const accessor = acc[ename];
+        if (null == accessor)
+            continue;
+        const ops = CONFIG.entity[ename].op || {};
+        for (const opname of Object.keys(ops).sort()) {
+            for (const point of ops[opname].points || []) {
+                const label = ename + '.' + opname + (null == point.select?.$action ? '' :
+                    ':' + point.select.$action);
+                const rb = point.body;
+                const rs = point.response;
+                if (('form' === rb?.kind || 'multipart' === rb?.kind) &&
+                    ['create', 'update', 'patch'].includes(opname)) {
+                    out.push({
+                        name: label + ' sends a ' + rb.kind + ' body',
+                        run: async (client, net) => {
+                            const { data, expect } = plan(client, rb);
+                            net.answer({ type: 'application/json', body: JSON.stringify({ id: 'p1' }) });
+                            await client[accessor]()[opname]({ ...needs(point).data, ...data });
+                            const arrived = net.arrived();
+                            if ('form' === rb.kind) {
+                                (0, node_assert_1.strictEqual)(arrived.headers['content-type'], rb.media);
+                                const got = [...new URLSearchParams(arrived.body.toString('latin1'))]
+                                    .map(([name, value]) => ({ name, value }));
+                                (0, node_assert_1.deepStrictEqual)(got.filter((g) => expect.some((e) => e.name === g.name)), expect.map((e) => ({ name: e.name, value: Buffer.from(e.value, 'latin1')
+                                        .toString('utf8') })));
+                            }
+                            else {
+                                (0, node_assert_1.deepStrictEqual)(decoded(multipart(arrived))
+                                    .filter((g) => expect.some((e) => e.name === g.name)), decoded(expect));
+                            }
+                        },
+                    });
+                }
+                // An upload session's append is its driver's, not a slot. A raw binary
+                // body that is no slot is the operation's own, sent as `$body`.
+                if ('raw' === rb?.kind && ['create', 'update', 'patch'].includes(opname) &&
+                    'function' !== typeof PROBE[accessor]().send) {
+                    const slot = true === rb.binary && isSlotWrite(ename, point);
+                    out.push({
+                        name: label + ' sends a raw ' + (true === rb.binary ? 'binary' : 'text') + ' body' +
+                            (true === rb.binary && !slot ? ' through its operation' : ''),
+                        run: async (client, net) => {
+                            net.answer({ type: 'application/json', body: JSON.stringify({ id: 'p1' }) });
+                            const { match, data } = needs(point);
+                            const ent = client[accessor]();
+                            ent.data(match);
+                            ent.match(match);
+                            if (slot) {
+                                const got = await ent.binary(point.select?.$action).put(client.binary.bytes(new Uint8Array(content(label)), { type: rb.media }));
+                                (0, node_assert_1.strictEqual)(got, ent);
+                                (0, node_assert_1.deepStrictEqual)(net.arrived().body, content(label));
+                            }
+                            else if (true === rb.binary) {
+                                const got = await ent[opname]({ ...data, $body: client.binary.bytes(new Uint8Array(content(label)), { type: rb.media }) });
+                                (0, node_assert_1.strictEqual)(got, ent);
+                                (0, node_assert_1.deepStrictEqual)(net.arrived().body, content(label));
+                            }
+                            else {
+                                await ent[opname]({ ...data, $body: 'text "' + label + '"\n' });
+                                (0, node_assert_1.strictEqual)(net.arrived().body.toString('utf8'), 'text "' + label + '"\n');
+                            }
+                            (0, node_assert_1.strictEqual)(net.arrived().headers['content-type'], rb.media);
+                        },
+                    });
+                }
+                if ('raw' === rb?.kind && ['create', 'update', 'patch'].includes(opname)) {
+                    out.push({
+                        name: label + ' refuses a bare stream past maxBuffer, read no further',
+                        run: async (client, net) => {
+                            const small = new __1.DotwaveSDK({ base: client.options().base, auth: null, maxBuffer: 1024 });
+                            let pulled = 0;
+                            const stream = (async function* () {
+                                for (let i = 0; i < 64; i++) {
+                                    pulled++;
+                                    yield new Uint8Array(512);
+                                }
+                            })();
+                            const { match, data } = needs(point);
+                            const ent = small[accessor]();
+                            ent.data(match);
+                            ent.match(match);
+                            let refused;
+                            try {
+                                await ent[opname]({ ...data, $body: stream });
+                            }
+                            catch (err) {
+                                refused = err;
+                            }
+                            (0, node_assert_1.strictEqual)(refused?.code, 'binary_too_large');
+                            (0, node_assert_1.ok)(/client\.binary\.stream\(/.test(refused.message), refused.message);
+                            (0, node_assert_1.ok)(pulled <= 4, 'the stream was read on to chunk ' + pulled);
+                            try {
+                                net.arrived();
+                                (0, node_assert_1.ok)(false, 'the body was sent');
+                            }
+                            catch (e) {
+                                (0, node_assert_1.ok)(/nothing arrived/.test(e.message));
+                            }
+                            net.answer({ type: 'application/json', body: JSON.stringify({ id: 'p1' }) });
+                            await ent[opname]({ ...data,
+                                $body: (async function* () { yield new Uint8Array(1024); })() });
+                            (0, node_assert_1.strictEqual)(net.arrived().body.length, 1024);
+                        },
+                    });
+                }
+                if ('raw' === rs?.kind && 'load' === opname) {
+                    out.push({
+                        name: label + ' reads a raw ' + (true === rs.binary ? 'binary' : 'text') + ' body',
+                        run: async (client, net) => {
+                            const { match, data } = needs(point);
+                            const ent = client[accessor]();
+                            ent.data(match);
+                            ent.match(match);
+                            if (true === rs.binary) {
+                                net.answer({ type: rs.media, body: content(label) });
+                                const bytes = await ent.binary(point.select?.$action).bytes();
+                                (0, node_assert_1.deepStrictEqual)(Buffer.from(bytes), content(label));
+                                let refused;
+                                try {
+                                    await ent.load(data);
+                                }
+                                catch (err) {
+                                    refused = err;
+                                }
+                                (0, node_assert_1.strictEqual)(refused?.code, 'binary_sink_required');
+                            }
+                            else {
+                                net.answer({ type: rs.media, body: 'café ' + label });
+                                const explain = {};
+                                const got = await ent.load(data, { explain });
+                                (0, node_assert_1.strictEqual)(got, ent);
+                                (0, node_assert_1.strictEqual)(ent.data().$body, 'café ' + label);
+                                (0, node_assert_1.strictEqual)(explain.result.text, 'café ' + label);
+                            }
+                        },
+                    });
+                }
+            }
+        }
+    }
+    return out.concat(storeCases(acc));
+}
+// The slots of an entity that answer bytes, by name, and the write points of
+// any binary field, so the test feature's byte store is driven offline.
+function storeCases(acc) {
+    const out = [];
+    for (const ename of Object.keys(CONFIG.entity).sort()) {
+        const accessor = acc[ename];
+        if (null == accessor)
+            continue;
+        const ops = CONFIG.entity[ename].op || {};
+        const reads = {};
+        for (const def of Object.values(slotsOf(ename))) {
+            if (null != def.read)
+                reads[def.name] = def.read;
+        }
+        if (0 < Object.keys(reads).length) {
+            out.push({
+                name: ename + ': data() refuses a binary source, and keeps the record it had',
+                run: async (client) => {
+                    const ent = client[accessor]();
+                    ent.data({ title: 'kept' });
+                    let refused;
+                    try {
+                        ent.data({ title: 'lost', meta: { file: client.binary.bytes('x') } });
+                    }
+                    catch (err) {
+                        refused = err;
+                    }
+                    (0, node_assert_1.strictEqual)(refused?.code, 'binary_source_refused');
+                    (0, node_assert_1.ok)(refused.message.includes('meta.file'), refused.message);
+                    (0, node_assert_1.deepStrictEqual)(ent.data(), { title: 'kept' });
+                },
+            });
+        }
+        const offline = (point) => {
+            const id = needs(point).match;
+            const client = __1.DotwaveSDK.test({ entity: { [ename]: { p1: { ...id } } } });
+            const ent = client[accessor]();
+            ent.data(id);
+            ent.match(id);
+            return { client, ent };
+        };
+        for (const [slot, point] of Object.entries(reads)) {
+            out.push({
+                name: ename + ': slot "' + slot + '" never written answers 404, and a seeded one its bytes',
+                run: async () => {
+                    const { ent } = offline(point);
+                    let missing;
+                    try {
+                        await ent.binary(slot || undefined).bytes();
+                    }
+                    catch (err) {
+                        missing = err;
+                    }
+                    (0, node_assert_1.strictEqual)(missing?.status, 404);
+                    const seeded = __1.DotwaveSDK.test({
+                        entity: { [ename]: { p1: needs(point).match } },
+                        binary: { [ename]: { p1: { [slot || '$body']: { data: 'seed\u0000' + slot,
+                                        type: point.response.media } } } },
+                    })[accessor]();
+                    seeded.data(needs(point).match);
+                    seeded.match(needs(point).match);
+                    (0, node_assert_1.deepStrictEqual)(Buffer.from(await seeded.binary(slot || undefined).bytes()), Buffer.from('seed\u0000' + slot));
+                },
+            });
+        }
+        for (const opname of ['create', 'update', 'patch']) {
+            for (const point of ops[opname]?.points || []) {
+                const rb = point.body;
+                const slot = point.select?.$action ?? '';
+                if (isSlotWrite(ename, point) && null != reads[slot]) {
+                    out.push({
+                        name: ename + '.' + opname + ': slot "' + slot + '" round-trips offline, outside the record',
+                        run: async () => {
+                            const { client, ent } = offline(point);
+                            const bytes = content('offline ' + slot);
+                            const got = await ent.binary(slot || undefined).put(client.binary.bytes(new Uint8Array(bytes), { type: rb.media }));
+                            (0, node_assert_1.strictEqual)(got, ent);
+                            (0, node_assert_1.deepStrictEqual)(Buffer.from(await ent.binary(slot || undefined).bytes()), bytes);
+                            (0, node_assert_1.ok)(!JSON.stringify(ent.data()).includes('offline'), 'the bytes reached the record');
+                            const store = client._features.find((f) => 'test' === f.name).slots();
+                            (0, node_assert_1.deepStrictEqual)(Object.keys(store[ename].p1[slot]).sort(), ['etag', 'size', 'type']);
+                            (0, node_assert_1.strictEqual)(store[ename].p1[slot].size, bytes.length);
+                        },
+                    });
+                }
+                // A raw binary body that is no slot is the operation's own: in test
+                // mode the operation answers its record, and no bytes are kept.
+                if ('raw' === rb?.kind && true === rb.binary && !isSlotWrite(ename, point) &&
+                    'function' !== typeof PROBE[accessor]().send) {
+                    out.push({
+                        name: ename + '.' + opname + ': a plain raw binary body answers a record offline',
+                        run: async () => {
+                            const { match, data } = needs(point);
+                            const client = __1.DotwaveSDK.test({ entity: { [ename]: { p1: { ...match } } } });
+                            const ent = client[accessor]();
+                            if ('create' !== opname) {
+                                ent.data(match);
+                                ent.match(match);
+                            }
+                            const bytes = content('plain ' + opname);
+                            const got = await ent[opname]({ ...data, $body: client.binary.bytes(new Uint8Array(bytes), { type: rb.media }) });
+                            (0, node_assert_1.strictEqual)(got, ent);
+                            const record = ent.data();
+                            (0, node_assert_1.ok)(null != record && 'object' === typeof record, 'no record was answered');
+                            (0, node_assert_1.ok)(null != record.id, 'the record has no id: ' + JSON.stringify(record));
+                            (0, node_assert_1.ok)(!JSON.stringify(record).includes('plain '), 'the bytes reached the record');
+                            const store = client._features.find((f) => 'test' === f.name).slots();
+                            (0, node_assert_1.deepStrictEqual)(store[ename] ?? {}, {});
+                        },
+                    });
+                }
+                if ('multipart' === rb?.kind && 'create' === opname) {
+                    for (const field of (rb.fields || []).filter((f) => true === f.binary)) {
+                        if (null == reads[field.name])
+                            continue;
+                        out.push({
+                            name: ename + '.create: multipart field "' + field.name + '" fills its slot offline',
+                            run: async () => {
+                                const client = __1.DotwaveSDK.test({ entity: { [ename]: {} } });
+                                const bytes = content('part ' + field.name);
+                                const ent = client[accessor]();
+                                await ent.create({ ...needs(point).data,
+                                    [field.name]: client.binary.bytes(new Uint8Array(bytes), { type: field.media }) });
+                                (0, node_assert_1.ok)(!JSON.stringify(ent.data()).includes('part '), 'the bytes reached the record');
+                                const made = ent.data();
+                                ent.match(Object.fromEntries(Object.keys(needs(reads[field.name]).match)
+                                    .map((name) => [name, made[name] ?? made.id])));
+                                (0, node_assert_1.deepStrictEqual)(Buffer.from(await ent.binary(field.name).bytes()), bytes);
+                            },
+                        });
+                    }
+                }
+            }
+        }
+    }
+    return out;
+}
+(0, node_test_1.describe)('codec', () => {
+    const CASES = cases();
+    let server;
+    let base = '';
+    let answer = {};
+    const arrivals = [];
+    let ran = 0;
+    let failed = 0;
+    const net = {
+        answer: (a) => { answer = a; },
+        arrived: () => {
+            (0, node_assert_1.ok)(0 < arrivals.length, 'nothing arrived');
+            return arrivals[arrivals.length - 1];
+        },
+    };
+    (0, node_test_1.before)(async () => {
+        server = (0, node_http_1.createServer)((req, res) => {
+            const chunks = [];
+            req.on('data', (c) => chunks.push(c));
+            req.on('end', () => {
+                arrivals.push({ method: String(req.method), url: String(req.url), headers: req.headers,
+                    body: Buffer.concat(chunks) });
+                const body = null == answer.body ? '' : answer.body;
+                res.writeHead(answer.status || 200, {
+                    'content-type': answer.type || 'application/json',
+                    'content-length': Buffer.byteLength(body),
+                });
+                res.end(body);
+            });
+        });
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+        base = 'http://127.0.0.1:' + server.address().port;
+    });
+    (0, node_test_1.after)(async () => {
+        console.log('codec: ran ' + ran + ' case(s), ' + failed + ' failed');
+        await new Promise((resolve) => server.close(resolve));
+    });
+    (0, node_test_1.test)('this SDK has a point to drive', () => {
+        (0, node_assert_1.ok)(0 < CASES.length, 'no form, multipart or raw point was found');
+    });
+    for (const kase of CASES) {
+        (0, node_test_1.test)(kase.name, async () => {
+            ran++;
+            arrivals.length = 0;
+            answer = {};
+            try {
+                await kase.run(new __1.DotwaveSDK({ base, auth: null }), net);
+            }
+            catch (err) {
+                failed++;
+                throw err;
+            }
+        });
+    }
+});
+// The raw binary slots, read and written, that another origin can be tried with.
+function originSlots() {
+    const slots = [];
+    const acc = accessors(PROBE);
+    for (const ename of Object.keys(CONFIG.entity).sort()) {
+        if (null == acc[ename] || 'function' === typeof PROBE[acc[ename]]().send)
+            continue;
+        const ops = CONFIG.entity[ename].op || {};
+        for (const opname of ['load', 'update', 'patch', 'create']) {
+            for (const point of ops[opname]?.points || []) {
+                const read = 'load' === opname && 'raw' === point.response?.kind && true === point.response.binary;
+                const write = 'load' !== opname && isSlotWrite(ename, point);
+                if (read || write) {
+                    slots.push({ accessor: acc[ename], slot: point.select?.$action ?? '', point,
+                        way: read ? 'read' : 'write' });
+                }
+            }
+        }
+    }
+    return slots;
+}
+// A slot's transfer and other origins, through the client's own handle: the
+// API redirects, a second origin records what reaches it. A download follows
+// bare of every credential, an upload is refused, and the Location's query
+// never reaches a diagnostic.
+const ORIGINS = originSlots();
+const ORIGINS_LACK = [
+    ORIGINS.some((s) => 'read' === s.way) ? '' : 'no read slot to follow',
+    ORIGINS.some((s) => 'write' === s.way) ? '' : 'no write slot to refuse',
+].filter((lack) => '' !== lack);
+if (0 === ORIGINS.length) {
+    console.log('binary: origins skipped, this SDK declares no binary slot');
+    console.log('binary: origins refused 0 redirect(s), followed 0, leaked 0 credential(s)');
+}
+else if (0 < ORIGINS_LACK.length) {
+    console.log('binary: origins has ' + ORIGINS_LACK.join(' and '));
+}
+(0, node_test_1.describe)('binary: origins', {
+    skip: 0 === ORIGINS.length ? 'this SDK declares no binary slot' : false,
+}, () => {
+    const slots = ORIGINS;
+    const SECRET = 'ORIGIN-SECRET-w2e3r4t5';
+    const CAPABILITY = 'CAPSIG-q1w2e3r4t5';
+    const tally = { refused: 0, followed: 0, leaked: 0 };
+    const arrived = [];
+    let api;
+    let other;
+    let apibase = '';
+    let otherbase = '';
+    function listener(where) {
+        return (0, node_http_1.createServer)((req, res) => {
+            req.on('data', () => undefined);
+            req.on('end', () => {
+                arrived.push({ where, method: String(req.method), url: String(req.url), headers: req.headers });
+                if ('other' === where) {
+                    res.writeHead(200, { 'content-type': String(req.headers['x-want'] || 'application/octet-stream'),
+                        connection: 'close' });
+                    res.end('GET' === req.method ? 'FAR-BYTES' : '{}');
+                    return;
+                }
+                res.writeHead('GET' === req.method ? 302 : 307, {
+                    location: otherbase + '/far?sig=' + CAPABILITY, connection: 'close',
+                });
+                res.end();
+            });
+        });
+    }
+    (0, node_test_1.before)(async () => {
+        api = listener('api');
+        other = listener('other');
+        await new Promise((resolve) => api.listen(0, '127.0.0.1', resolve));
+        await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
+        apibase = 'http://127.0.0.1:' + api.address().port;
+        otherbase = 'http://localhost:' + other.address().port;
+    });
+    (0, node_test_1.after)(async () => {
+        console.log('binary: origins refused ' + tally.refused + ' redirect(s), followed ' +
+            tally.followed + ', leaked ' + tally.leaked + ' credential(s)');
+        await new Promise((resolve) => api.close(resolve));
+        await new Promise((resolve) => other.close(resolve));
+    });
+    // The credential where a listener may see it: where this API's own auth
+    // puts it (a header, a Basic pair, a cookie, the query), or in the header
+    // these cases set, which is all an API declaring no auth carries.
+    function carries(a) {
+        const basic = /^basic\s+(\S+)/i.exec(String(a.headers.authorization ?? ''));
+        return JSON.stringify(a.headers).includes(SECRET) || a.url.includes(SECRET) ||
+            (null != basic && Buffer.from(basic[1], 'base64').toString().includes(SECRET));
+    }
+    function bare() {
+        (0, node_assert_1.ok)(arrived.some((a) => 'api' === a.where && carries(a)), 'the API itself was not sent the credential');
+        for (const a of arrived.filter((a) => 'other' === a.where)) {
+            if (carries(a))
+                tally.leaked++;
+        }
+        (0, node_assert_1.strictEqual)(tally.leaked, 0, 'a credential reached another origin');
+    }
+    (0, node_test_1.test)('this SDK has a slot to send to another origin', () => {
+        (0, node_assert_1.ok)(0 < slots.length, 'no binary slot was found');
+    });
+    for (const { accessor, slot, point, way } of slots) {
+        (0, node_test_1.test)(accessor + ' slot "' + slot + '": ' + ('read' === way ?
+            'a download follows to another origin, bare' : 'an upload never follows to another origin'), async () => {
+            arrived.length = 0;
+            const want = 'read' === way ? point.response.media : 'application/json';
+            const client = new __1.DotwaveSDK((0, index_1.signed)({ base: apibase, apikey: SECRET, secret: SECRET,
+                clean: { values: SECRET }, headers: { authorization: 'Bearer ' + SECRET, 'x-want': want } }));
+            const { match } = needs(point);
+            const ent = client[accessor]();
+            ent.data(match);
+            ent.match(match);
+            const handle = ent.binary(slot || undefined);
+            const explain = {};
+            if ('read' === way) {
+                (0, node_assert_1.deepStrictEqual)(Buffer.from(await handle.bytes(undefined, { explain })).toString(), 'FAR-BYTES');
+                (0, node_assert_1.deepStrictEqual)(arrived.map((a) => a.where), ['api', 'other']);
+                bare();
+                tally.followed++;
+            }
+            else {
+                let refused;
+                try {
+                    await handle.put(client.binary.bytes('UP', { type: point.body.media }), undefined, { explain });
+                }
+                catch (err) {
+                    refused = err;
+                }
+                (0, node_assert_1.strictEqual)(refused?.code, 'binary_redirect_refused');
+                (0, node_assert_1.deepStrictEqual)(arrived.map((a) => a.where), ['api']);
+                (0, node_assert_1.ok)(null != explain.fetchdef && null != explain.err, 'the explain record is empty');
+                (0, node_assert_1.ok)(!JSON.stringify({ refused, message: refused.message, explain }).includes(CAPABILITY), 'the Location reached a diagnostic');
+                tally.refused++;
+            }
+        });
+    }
+});
+// The core read, without the binary feature, holds a file to the feature's
+// rules: the bytes as stored, a declared type, the whole declared length.
+(0, node_test_1.describe)('codec: core read', () => {
+    const acc = accessors(PROBE);
+    const reads = [];
+    for (const ename of Object.keys(CONFIG.entity).sort()) {
+        if (null == acc[ename] || 'function' === typeof PROBE[acc[ename]]().send)
+            continue;
+        for (const def of Object.values(slotsOf(ename))) {
+            if (null != def.read)
+                reads.push({ accessor: acc[ename], point: def.read });
+        }
+    }
+    const read = reads[0];
+    const FILE = Buffer.from('CORE-' + 'c'.repeat(95));
+    const core = (status, headers, body) => {
+        const sent = [];
+        const client = new __1.DotwaveSDK({ base: 'http://api.test', auth: null, system: {
+                fetch: async (_url, def) => {
+                    sent.push(def.headers);
+                    return new Response(body, { status, headers });
+                },
+            } });
+        const ent = client[read.accessor]();
+        ent.data(needs(read.point).match);
+        ent.match(needs(read.point).match);
+        return { sent, handle: ent.binary(read.point.select?.$action) };
+    };
+    const refusal = async (what) => {
+        try {
+            await what;
+        }
+        catch (err) {
+            return err;
+        }
+        throw new Error('expected a refusal');
+    };
+    (0, node_test_1.test)('H31: the core read refuses a coded answer, another type and a short body', async (t) => {
+        if (null == read)
+            return t.skip('this SDK has no binary read');
+        const media = String(read.point.response.media);
+        const typed = { 'content-type': media, 'content-length': String(FILE.byteLength) };
+        const whole = core(200, { ...typed, 'content-encoding': 'identity, IDENTITY' }, FILE);
+        (0, node_assert_1.deepStrictEqual)(Buffer.from(await whole.handle.bytes()), FILE);
+        const asked = Object.entries(whole.sent[0] || {})
+            .filter(([name]) => 'accept-encoding' === name.toLowerCase()).map(([, value]) => value);
+        (0, node_assert_1.deepStrictEqual)(asked, ['identity']);
+        const coded = await refusal(core(200, { ...typed, 'content-encoding': 'gzip' }, FILE).handle.bytes());
+        (0, node_assert_1.strictEqual)(coded.code, 'binary_type_unexpected', coded.message);
+        (0, node_assert_1.ok)(coded.message.includes('content-encoding gzip'), coded.message);
+        const other = await refusal(core(200, { 'content-type': 'text/html' }, '<b>x').handle.bytes());
+        (0, node_assert_1.strictEqual)(other.code, 'binary_type_unexpected', other.message);
+        const short = await refusal(core(200, { ...typed, 'content-length': '200' }, FILE).handle.bytes());
+        (0, node_assert_1.strictEqual)(short.code, 'binary_truncated', short.message);
+        (0, node_assert_1.ok)(short.message.includes('100 of the 200 bytes'), short.message);
+        const broken = new ReadableStream({
+            start(c) { c.enqueue(new Uint8Array(FILE.subarray(0, 40))); },
+            pull(c) { c.error(new Error('socket hang up')); },
+        });
+        const failed = await refusal(core(200, typed, broken).handle.bytes());
+        (0, node_assert_1.strictEqual)(failed.code, 'binary_truncated', failed.message);
+        (0, node_assert_1.ok)(!failed.message.includes('socket hang up'), failed.message);
+    });
+});
+//# sourceMappingURL=codec.test.js.map

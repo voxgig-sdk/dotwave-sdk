@@ -1,0 +1,1779 @@
+# Dotwave SDK feature test
+#
+# Behavioural tests for the enterprise features shipped with this SDK.
+# Each block runs only when its feature is present (see has_feature?),
+# driving the real generated feature class through an offline miniature of
+# the operation pipeline - the same hook order and short-circuit rules as
+# the generated entity operations - against a configurable mock transport.
+# All timing goes through an injectable virtual clock, so the suite is
+# fully deterministic.
+
+require "minitest/autorun"
+require "json"
+require "digest"
+require "stringio"
+require_relative "../Dotwave_sdk"
+
+module DotwaveFeatureHarness
+  # True when this SDK was generated with the named feature.
+  def self.has_feature?(name)
+    f = DotwaveConfig.shared_config["feature"]
+    f.is_a?(Hash) && !f[name].nil?
+  end
+
+  def self.default_method(opname)
+    return "POST" if opname == "create"
+    return "PATCH" if opname == "update" || opname == "patch"
+    return "DELETE" if opname == "remove"
+    "GET"
+  end
+
+  # Build a transport-shaped response hash the pipeline understands.
+  def self.make_response(status, data = nil, headers = nil)
+    h = {}
+    (headers || {}).each { |k, v| h[k.to_s.downcase] = v }
+    {
+      "status" => status,
+      "statusText" => status < 400 ? "OK" : "ERR",
+      "body" => "not-used",
+      "json" => -> { data },
+      "headers" => h,
+    }
+  end
+
+  def self.default_server
+    ->(_fctx, _fullurl, fetchdef) {
+      method = (fetchdef["method"] || "GET").to_s.upcase
+      if method == "GET"
+        [make_response(200, { "ok" => true, "method" => method }), nil]
+      else
+        [make_response(200, { "ok" => true, "method" => method, "echo" => fetchdef["body"] }), nil]
+      end
+    }
+  end
+
+  # A recording transport: returns [server_lambda, calls_array]. The
+  # optional reply block maps (n, fetchdef) -> [response, err] tuple.
+  def self.recording_server(&reply)
+    calls = []
+    server = ->(_fctx, fullurl, fetchdef) {
+      calls << { "url" => fullurl, "fetchdef" => fetchdef }
+      if reply
+        reply.call(calls.length, fetchdef)
+      else
+        [make_response(200, { "ok" => true, "n" => calls.length }), nil]
+      end
+    }
+    [server, calls]
+  end
+
+  # A deterministic virtual clock: now() advances only when sleep(ms) is
+  # called, so timing-based features can be asserted without real delays.
+  class Clock
+    attr_reader :time
+
+    def initialize(start = 0)
+      @time = start
+    end
+
+    def now
+      clock = self
+      -> { clock.time }
+    end
+
+    def sleeper
+      clock = self
+      ->(ms) { clock.advance(ms || 0) }
+    end
+
+    def advance(ms)
+      @time += ms
+    end
+  end
+
+  class FakeClient
+    attr_accessor :features, :mode, :options
+
+    def initialize(options)
+      @features = []
+      @mode = "test"
+      @options = options
+    end
+
+    def options_map
+      out = DotwaveStruct.clone(@options)
+      out.is_a?(Hash) ? out : {}
+    end
+  end
+
+  class FakeEntity
+    def initialize(name)
+      @name = name
+    end
+
+    def get_name
+      @name
+    end
+  end
+
+  # A fake client wired with the given features (in init order) plus a mini
+  # operation pipeline. `features` is a list of {"name"=>..,"options"=>..}.
+  class Harness
+    attr_reader :client, :utility, :rootctx
+
+    def initialize(features, server: nil, base: "http://api.test", headers: {})
+      @base = base
+      @headers = headers
+
+      @utility = DotwaveUtility.new
+      @utility.fetcher = server || DotwaveFeatureHarness.default_server
+
+      @client = FakeClient.new({ "base" => base, "headers" => headers, "feature" => {} })
+
+      @rootctx = @utility.make_context.call({
+        "client" => @client,
+        "utility" => @utility,
+        "options" => @client.options,
+      }, nil)
+
+      # Instantiate + init the requested features (skipping any not present
+      # in this SDK). Features self-gate on options["active"].
+      features.each do |fspec|
+        name = fspec["name"]
+        next unless DotwaveFeatureHarness.has_feature?(name)
+        f = DotwaveFeatures.make_feature(name)
+        fopts = { "active" => true }.merge(fspec["options"] || {})
+        @client.options["feature"][name] = fopts
+        f.init(@rootctx, fopts)
+        @client.features << f
+      end
+
+      @booted = false
+    end
+
+    def ready
+      return if @booted
+      @booted = true
+      @utility.feature_hook.call(@rootctx, "PostConstruct")
+    end
+
+    # Registers a secret value with the SDK's own clean configuration, as
+    # make_options registers a credential.
+    def register_secret(value)
+      @utility.clean_add.call(@rootctx, value) if clean_config
+    end
+
+    # The SDK's own clean configuration, installed as make_options does.
+    def clean_config
+      @rootctx.cleancfg ||=
+        DotwaveUtilities::CleanSupport.make_config(DotwaveSchema::OPTSPEC["clean"])
+    end
+
+    def feature(name)
+      @client.features.find { |f| f.get_name == name }
+    end
+
+    def track(ivar)
+      @client.instance_variable_get(ivar)
+    end
+
+    # Run one operation through the mini pipeline (mirrors the generated
+    # entity op fragment: hook, short-circuit, make*, hook, ...).
+    def op(opname: "load", entity: "widget", method: nil, path: nil, query: nil,
+           headers: nil, body: nil, ctrl: nil, reqmatch: nil, reqdata: nil)
+      method ||= DotwaveFeatureHarness.default_method(opname)
+
+      ctx = @utility.make_context.call({
+        "opname" => opname,
+        "entity" => FakeEntity.new(entity),
+        "ctrl" => ctrl || {},
+        "reqmatch" => reqmatch || {},
+        "reqdata" => reqdata || {},
+      }, @rootctx)
+
+      fire(ctx, "PostConstructEntity")
+
+      begin
+        fire(ctx, "PrePoint")
+        raise ctx.out["point"] if ctx.out["point"].is_a?(DotwaveError)
+
+        fire(ctx, "PreSpec")
+        ctx.spec = DotwaveSpec.new({
+          "method" => method,
+          "base" => @base,
+          "path" => path || "/#{entity}",
+          "params" => {},
+          "headers" => @headers.merge(headers || {}),
+          "query" => query || {},
+          "body" => body,
+          "step" => "start",
+        })
+
+        fire(ctx, "PreRequest")
+        url = build_url(ctx.spec)
+        ctx.spec.url = url
+
+        body = ctx.spec.body
+        fetchdef = {
+          "url" => url,
+          "method" => ctx.spec.method,
+          "headers" => ctx.spec.headers,
+          # Serialised, as make_fetch_def serialises a structured body.
+          "body" => body.is_a?(Hash) || body.is_a?(Array) ? JSON.generate(body) : body,
+        }
+        ctx.out["fetchdef"] = fetchdef
+        fetched, fetch_err = @utility.fetcher.call(ctx, url, fetchdef)
+
+        ctx.response = fetched.is_a?(Hash) ? DotwaveResponse.new(fetched) : nil
+        fire(ctx, "PreResponse")
+
+        populate_result(ctx, fetched, fetch_err)
+        fire(ctx, "PreResult")
+        fire(ctx, "PreDone")
+
+        if ctx.result && ctx.result.ok
+          return { "ok" => true, "data" => ctx.result.resdata, "result" => ctx.result, "ctx" => ctx }
+        end
+        err = (ctx.result && ctx.result.err) || ctx.make_error("op_failed", "operation failed")
+        raise err
+      rescue DotwaveError => err
+        ctx.ctrl.err = err
+        fire(ctx, "PreUnexpected")
+        { "ok" => false, "error" => err, "result" => ctx.result, "ctx" => ctx }
+      end
+    end
+
+    private
+
+    def fire(ctx, name)
+      @utility.feature_hook.call(ctx, name)
+    end
+
+    def build_url(spec)
+      q = spec.query || {}
+      keys = q.keys.select { |k| !q[k].nil? }.sort
+      qs = keys.map { |k|
+        "#{DotwaveStruct.escurl(k.to_s)}=#{DotwaveStruct.escurl(q[k].to_s)}"
+      }.join("&")
+      "#{spec.base}#{spec.path}#{qs.empty? ? '' : '?' + qs}"
+    end
+
+    def populate_result(ctx, fetched, fetch_err)
+      result = DotwaveResult.new({})
+      ctx.result = result
+
+      if fetch_err
+        result.err = fetch_err
+        return
+      end
+      if fetched.nil?
+        result.err = ctx.make_error("op_no_response", "response: undefined")
+        return
+      end
+
+      response = ctx.response
+      result.status = response.status
+      result.status_text = response.status_text
+      headers = {}
+      if response.headers.is_a?(Hash)
+        response.headers.each { |k, v| headers[k.to_s.downcase] = v }
+      end
+      result.headers = headers
+      result.body = response.json_func.call if response.json_func
+      result.resdata = result.body
+
+      if result.status >= 400
+        result.err = ctx.make_error("request_status",
+          "request: #{result.status}: #{result.status_text}")
+      end
+      result.ok = true if result.err.nil?
+    end
+  end
+end
+
+
+class FeatureTest < Minitest::Test
+  H = DotwaveFeatureHarness
+
+  def harness(features, server: nil, base: "http://api.test", headers: {})
+    H::Harness.new(features, server: server, base: base, headers: headers)
+  end
+
+  def fspec(name, options = nil)
+    { "name" => name, "options" => options || {} }
+  end
+
+  def skip_unless_feature(name)
+    skip "feature \"#{name}\" not present in this SDK" unless H.has_feature?(name)
+  end
+
+
+  def test_at_least_the_test_feature_is_present
+    assert H.has_feature?("test")
+  end
+
+
+  # === netsim ===
+
+  def test_netsim_fixed_latency_then_delegate
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([fspec("netsim", "latency" => 250, "sleep" => clock.sleeper)])
+    res = h.op(ctrl: { "explain" => {} })
+    assert_equal true, res["ok"]
+    assert_equal 250, clock.time
+    assert_equal 1, h.track(:@_netsim)["calls"]
+  end
+
+  def test_netsim_ranged_latency_samples_within_range
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([fspec("netsim",
+      "latency" => { "min" => 100, "max" => 300 }, "seed" => 7, "sleep" => clock.sleeper)])
+    h.op
+    assert clock.time >= 100 && clock.time < 300, "latency in range, got #{clock.time}"
+  end
+
+  def test_netsim_equal_min_max_latency_is_exact
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([fspec("netsim",
+      "latency" => { "min" => 50, "max" => 50 }, "sleep" => clock.sleeper)])
+    h.op
+    assert_equal 50, clock.time
+  end
+
+  def test_netsim_fail_times_returns_a_retryable_status
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "failTimes" => 2, "failStatus" => 503)])
+    assert_equal 503, h.op["result"].status
+    assert_equal 503, h.op["result"].status
+    assert_equal true, h.op["ok"]
+  end
+
+  def test_netsim_fail_every_fails_every_nth_call
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "failEvery" => 2)])
+    assert_equal true, h.op["ok"]
+    assert_equal false, h.op["ok"]
+    assert_equal true, h.op["ok"]
+  end
+
+  def test_netsim_fail_rate_with_a_seed_is_deterministic
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "failRate" => 1, "seed" => 5)])
+    assert_equal false, h.op["ok"]
+  end
+
+  def test_netsim_error_times_yields_a_connection_error
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "errorTimes" => 1)])
+    assert_equal "netsim_conn", h.op["error"].code
+  end
+
+  def test_netsim_offline_fails_every_call
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "offline" => true)])
+    assert_equal "netsim_offline", h.op["error"].code
+  end
+
+  def test_netsim_rate_limit_times_returns_429_and_retry_after
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "rateLimitTimes" => 1, "retryAfter" => 3)])
+    res = h.op
+    assert_equal 429, res["result"].status
+    assert_equal "3", res["result"].headers["retry-after"]
+  end
+
+  def test_netsim_inactive_does_not_wrap
+    skip_unless_feature("netsim")
+    h = harness([fspec("netsim", "active" => false)])
+    assert_equal true, h.op["ok"]
+    assert_nil h.track(:@_netsim)
+  end
+
+  # The body faults of netsim and of the test feature's net block, one
+  # implementation behind both: each fetcher is driven on its own answers.
+  def body_fault_fetchers(net, status: 200, body: :split)
+    inner = lambda do |_c, _u, _d|
+      stream = body == :split ? ["abcde", "fghij"] : body
+      [H.make_response(status).merge("body" => nil, "stream" => stream), nil]
+    end
+    out = []
+    if H.has_feature?("netsim")
+      h = harness([fspec("netsim", net)], server: inner)
+      out << ["netsim", h.rootctx, h.utility.fetcher]
+    end
+    out << ["test", harness([]).rootctx, DotwaveTestFeature.new.make_netsim(net, inner)]
+    out
+  end
+
+  MOVING = { "transfer" => { "slot" => "", "direction" => "read" } }.freeze
+
+  def drained(res)
+    got = +""
+    begin
+      res["stream"].each { |chunk| got << chunk }
+    rescue DotwaveError => e
+      return [got, e.code]
+    end
+    [got, nil]
+  end
+
+  def test_netsim_body_cut_fails_the_body_once_after_its_bytes
+    body_fault_fetchers({ "body" => { "cut" => { "after" => 4, "times" => 1 } } }).each do |name, ctx, f|
+      res, = f.call(ctx, "u", MOVING)
+      assert_equal 200, res["status"], name
+      assert_equal ["abcd", "netsim_cut"], drained(res), name
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", MOVING)[0]), name
+    end
+  end
+
+  def test_netsim_body_corrupt_flips_its_byte_times_answers
+    flipped = "abcdef" + ("g".ord ^ 0xff).chr.b + "hij"
+    body_fault_fetchers({ "body" => { "corrupt" => { "at" => 6, "times" => 2 } } }).each do |name, ctx, f|
+      2.times { assert_equal [flipped, nil], drained(f.call(ctx, "u", MOVING)[0]), name }
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", MOVING)[0]), name
+    end
+  end
+
+  def test_netsim_body_stall_waits_through_the_injected_sleep
+    slept = []
+    net = { "sleep" => ->(ms) { slept << ms }, "body" => { "stall" => { "after" => 3, "ms" => 250 } } }
+    body_fault_fetchers(net).each do |name, ctx, f|
+      slept.clear
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", MOVING)[0]), name
+      assert_equal [250], slept, name
+    end
+  end
+
+  def test_netsim_body_fault_leaves_an_error_and_an_empty_answer_untouched
+    net = { "body" => { "cut" => { "after" => 1 } } }
+    body_fault_fetchers(net, status: 404).each do |name, ctx, f|
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", MOVING)[0]), name
+    end
+    body_fault_fetchers(net, body: nil).each do |name, ctx, f|
+      res, = f.call(ctx, "u", MOVING)
+      assert_nil res["stream"], name
+      assert_nil res["body"], name
+    end
+  end
+
+  def test_netsim_body_fault_touches_only_a_transfer_counted_fail_closed
+    body_fault_fetchers({ "body" => { "cut" => { "after" => 2, "times" => -1 } } }).each do |name, ctx, f|
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", {})[0]), name
+      assert_equal ["ab", "netsim_cut"], drained(f.call(ctx, "u", MOVING)[0]), name
+      assert_equal ["abcdefghij", nil], drained(f.call(ctx, "u", MOVING)[0]), name
+    end
+  end
+
+
+  # === retry ===
+
+  def test_retry_retries_transient_failures_then_succeeds
+    skip_unless_feature("retry")
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([
+      fspec("netsim", "failTimes" => 2, "failStatus" => 503),
+      fspec("retry", "retries" => 3, "minDelay" => 10, "jitter" => false, "sleep" => clock.sleeper),
+    ])
+    assert_equal true, h.op["ok"]
+    assert_equal 2, h.track(:@_retry)["attempts"]
+  end
+
+  def test_retry_gives_up_after_the_budget
+    skip_unless_feature("retry")
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([
+      fspec("netsim", "failTimes" => 9, "failStatus" => 500),
+      fspec("retry", "retries" => 2, "minDelay" => 1, "jitter" => false, "sleep" => clock.sleeper),
+    ])
+    assert_equal 500, h.op["result"].status
+  end
+
+  def test_retry_does_not_retry_a_non_retryable_status
+    skip_unless_feature("retry")
+    server, calls = H.recording_server { |_n, _fd| [H.make_response(404), nil] }
+    h = harness([fspec("retry", "retries" => 3, "minDelay" => 0, "jitter" => false)],
+      server: server)
+    h.op
+    assert_equal 1, calls.length
+  end
+
+  def test_retry_retries_a_transport_error_tuple
+    skip_unless_feature("retry")
+    clock = H::Clock.new
+    server, calls = H.recording_server { |n, _fd|
+      n < 3 ? [nil, DotwaveError.new("boom", code: "boom")] : [H.make_response(200, { "ok" => true }), nil]
+    }
+    h = harness([fspec("retry",
+      "retries" => 2, "minDelay" => 1, "jitter" => false, "sleep" => clock.sleeper)],
+      server: server)
+    res = h.op
+    assert_equal true, res["ok"]
+    assert_equal 3, calls.length
+  end
+
+  def test_retry_exhausted_transport_error_surfaces
+    skip_unless_feature("retry")
+    clock = H::Clock.new
+    server, calls = H.recording_server { |_n, _fd| [nil, DotwaveError.new("boom", code: "boom")] }
+    h = harness([fspec("retry",
+      "retries" => 2, "minDelay" => 1, "jitter" => false, "sleep" => clock.sleeper)],
+      server: server)
+    res = h.op
+    assert_equal false, res["ok"]
+    assert_equal 3, calls.length
+  end
+
+  def test_retry_honours_a_server_retry_after
+    skip_unless_feature("retry")
+    skip_unless_feature("netsim")
+    clock = H::Clock.new
+    h = harness([
+      fspec("netsim", "rateLimitTimes" => 1, "retryAfter" => 2),
+      fspec("retry", "retries" => 2, "minDelay" => 10, "maxDelay" => 60000,
+        "jitter" => false, "sleep" => clock.sleeper),
+    ])
+    assert_equal true, h.op["ok"]
+    assert_equal 2000, clock.time
+  end
+
+  def test_retry_inactive_does_not_wrap
+    skip_unless_feature("retry")
+    server, calls = H.recording_server { |_n, _fd| [H.make_response(503), nil] }
+    h = harness([fspec("retry", "active" => false)], server: server)
+    h.op
+    assert_equal 1, calls.length
+  end
+
+
+  # === timeout ===
+
+  def test_timeout_expires_a_slow_request
+    skip_unless_feature("timeout")
+    clock = H::Clock.new
+    sleeper = clock.sleeper
+    server = ->(_fctx, _u, _fd) {
+      sleeper.call(80)
+      [H.make_response(200, { "ok" => true }), nil]
+    }
+    h = harness([fspec("timeout", "ms" => 10, "now" => clock.now)], server: server)
+    res = h.op
+    assert_equal "timeout", res["error"].code
+    assert_equal 1, h.track(:@_timeout)["count"]
+  end
+
+  def test_timeout_passes_a_fast_request_through
+    skip_unless_feature("timeout")
+    clock = H::Clock.new
+    h = harness([fspec("timeout", "ms" => 1000, "now" => clock.now)])
+    assert_equal true, h.op["ok"]
+  end
+
+  def test_timeout_ms_zero_disables_the_timeout
+    skip_unless_feature("timeout")
+    h = harness([fspec("timeout", "ms" => 0)])
+    assert_equal true, h.op["ok"]
+  end
+
+  def test_timeout_interrupts_a_hanging_transport
+    skip_unless_feature("timeout")
+    server = ->(_fctx, _u, _fd) {
+      sleep(0.05)
+      [H.make_response(200, { "ok" => true }), nil]
+    }
+    h = harness([fspec("timeout", "ms" => 10)], server: server)
+    assert_equal "timeout", h.op["error"].code
+  end
+
+  def test_timeout_inactive_does_not_wrap
+    skip_unless_feature("timeout")
+    h = harness([fspec("timeout", "active" => false)])
+    assert_equal true, h.op["ok"]
+  end
+
+
+  # === ratelimit ===
+
+  def test_ratelimit_throttles_once_the_burst_is_spent
+    skip_unless_feature("ratelimit")
+    clock = H::Clock.new
+    h = harness([fspec("ratelimit",
+      "rate" => 1, "burst" => 2, "now" => clock.now, "sleep" => clock.sleeper)])
+    h.op
+    h.op
+    h.op
+    assert_equal 1, h.track(:@_ratelimit)["throttled"]
+    assert clock.time > 0
+  end
+
+  def test_ratelimit_burst_defaults_to_rate_and_refills_over_time
+    skip_unless_feature("ratelimit")
+    clock = H::Clock.new
+    h = harness([fspec("ratelimit",
+      "rate" => 2, "now" => clock.now, "sleep" => clock.sleeper)])
+    h.op
+    h.op
+    clock.advance(1000) # refill
+    h.op
+    track = h.track(:@_ratelimit)
+    assert_equal 0, track.nil? ? 0 : track["throttled"]
+  end
+
+  def test_ratelimit_inactive_does_not_wrap
+    skip_unless_feature("ratelimit")
+    h = harness([fspec("ratelimit", "active" => false)])
+    assert_equal true, h.op["ok"]
+    assert_nil h.track(:@_ratelimit)
+  end
+
+
+  # === cache ===
+
+  def test_cache_serves_a_repeated_read_from_cache
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "ttl" => 10000)], server: server)
+    a = h.op(path: "/w/1")
+    b = h.op(path: "/w/1")
+    assert_equal 1, calls.length
+    assert_equal a["data"], b["data"]
+    assert_equal 1, h.track(:@_cache)["hit"]
+  end
+
+  def test_cache_does_not_cache_non_get
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache")], server: server)
+    h.op(opname: "create", path: "/w")
+    h.op(opname: "create", path: "/w")
+    assert_equal 2, calls.length
+  end
+
+  def test_cache_does_not_cache_a_non_2xx
+    skip_unless_feature("cache")
+    server, calls = H.recording_server { |_n, _fd| [H.make_response(500), nil] }
+    h = harness([fspec("cache")], server: server)
+    h.op(path: "/w")
+    h.op(path: "/w")
+    assert_equal 2, calls.length
+    assert_equal 2, h.track(:@_cache)["bypass"]
+  end
+
+  def test_cache_a_body_that_declares_another_type_than_json_passes_by_unread
+    skip_unless_feature("cache")
+    sent = []
+    server, calls = H.recording_server do |n, _fd|
+      res = H.make_response(200, nil, { "content-type" => "audio/wav" })
+      res["body"] = +"RIFF#{n}"
+      sent << res
+      [res, nil]
+    end
+    h = harness([fspec("cache")], server: server)
+    a = h.op(path: "/w/1/audio")["ctx"].response
+    b = h.op(path: "/w/1/audio")["ctx"].response
+    assert_equal 2, calls.length, "the body was stored"
+    assert_same sent[0]["body"], a.body, "the cache handed on a copy it had read"
+    assert_same sent[0]["json"], a.json_func
+    assert_same sent[1]["body"], b.body
+    assert_same sent[1]["json"], b.json_func
+    assert_equal 2, h.track(:@_cache)["bypass"]
+  end
+
+  def test_cache_refetches_after_the_ttl
+    skip_unless_feature("cache")
+    clock = H::Clock.new
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "ttl" => 1000, "now" => clock.now)], server: server)
+    h.op(path: "/w")
+    clock.advance(1500)
+    h.op(path: "/w")
+    assert_equal 2, calls.length
+  end
+
+  def test_cache_evicts_the_oldest_entry_past_max
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "ttl" => 10000, "max" => 1)], server: server)
+    h.op(path: "/a")
+    h.op(path: "/b") # evicts /a
+    h.op(path: "/a") # miss again
+    assert_equal 3, calls.length
+  end
+
+  def test_cache_keys_on_the_request_headers
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "ttl" => 10000)], server: server)
+    h.op(path: "/w/1", headers: { "x-tenant" => "tenant-a" })
+    h.op(path: "/w/1", headers: { "X-Tenant" => "tenant-b" })
+    assert_equal 2, calls.length
+    h.op(path: "/w/1", headers: { "x-tenant" => "tenant-b" })
+    assert_equal 2, calls.length
+  end
+
+  def test_cache_a_write_drops_its_collection
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "ttl" => 10000)], server: server)
+    paths = ["/w/1", "/w", "/w/1/part", "/other/1", "/w/2"]
+    paths.each { |p| h.op(path: p) }
+    h.op(opname: "update", method: "PUT", path: "/w/1")
+    paths.each { |p| h.op(path: p) }
+    assert_equal 9, calls.length
+    assert_equal 2, h.track(:@_cache)["hit"]
+  end
+
+  def test_cache_control_prevents_storing
+    skip_unless_feature("cache")
+    ["no-store", "private", "No-Cache", "max-age=60, private"].each do |control|
+      server, calls = H.recording_server do |_n, _fd|
+        [H.make_response(200, { "ok" => true }, { "Cache-Control" => control }), nil]
+      end
+      h = harness([fspec("cache", "ttl" => 10000)], server: server)
+      h.op(path: "/w")
+      h.op(path: "/w")
+      assert_equal 2, calls.length, control
+    end
+  end
+
+  def test_cache_max_age_caps_the_ttl
+    skip_unless_feature("cache")
+    clock = H::Clock.new
+    server, calls = H.recording_server do |_n, _fd|
+      [H.make_response(200, { "ok" => true }, { "cache-control" => "max-age=1" }), nil]
+    end
+    h = harness([fspec("cache", "ttl" => 10000, "now" => clock.now)], server: server)
+    h.op(path: "/w")
+    clock.advance(500)
+    h.op(path: "/w")
+    assert_equal 1, calls.length
+    clock.advance(600)
+    h.op(path: "/w")
+    assert_equal 2, calls.length
+  end
+
+  def test_cache_inactive_does_not_wrap
+    skip_unless_feature("cache")
+    server, calls = H.recording_server
+    h = harness([fspec("cache", "active" => false)], server: server)
+    h.op(path: "/x")
+    h.op(path: "/x")
+    assert_equal 2, calls.length
+  end
+
+
+  # === idempotency ===
+
+  def test_idempotency_adds_a_key_to_mutating_ops
+    skip_unless_feature("idempotency")
+    server, calls = H.recording_server
+    h = harness([fspec("idempotency")], server: server)
+    h.op(opname: "create", path: "/w")
+    refute_nil calls[0]["fetchdef"]["headers"]["Idempotency-Key"]
+    assert_equal 1, h.track(:@_idempotency)["issued"]
+  end
+
+  def test_idempotency_adds_a_key_based_on_http_method
+    skip_unless_feature("idempotency")
+    server, calls = H.recording_server
+    h = harness([fspec("idempotency")], server: server)
+    h.op(opname: "act", method: "PUT", path: "/w")
+    refute_nil calls[0]["fetchdef"]["headers"]["Idempotency-Key"]
+  end
+
+  def test_idempotency_leaves_reads_untouched
+    skip_unless_feature("idempotency")
+    server, calls = H.recording_server
+    h = harness([fspec("idempotency")], server: server)
+    h.op(path: "/w/1")
+    assert_nil calls[0]["fetchdef"]["headers"]["Idempotency-Key"]
+  end
+
+  def test_idempotency_preserves_a_caller_key_and_custom_header
+    skip_unless_feature("idempotency")
+    server, calls = H.recording_server
+    h = harness([fspec("idempotency", "header" => "X-Idem")], server: server)
+    h.op(opname: "create", path: "/w", headers: { "X-Idem" => "caller-1" })
+    assert_equal "caller-1", calls[0]["fetchdef"]["headers"]["X-Idem"]
+  end
+
+  def test_idempotency_injected_keygen
+    skip_unless_feature("idempotency")
+    server, calls = H.recording_server
+    h = harness([fspec("idempotency", "keygen" => -> { "K1" })], server: server)
+    h.op(opname: "create", path: "/w")
+    assert_equal "K1", calls[0]["fetchdef"]["headers"]["Idempotency-Key"]
+  end
+
+
+  # === rbac ===
+
+  def test_rbac_denies_before_any_network_call
+    skip_unless_feature("rbac")
+    server, calls = H.recording_server
+    h = harness([fspec("rbac",
+      "rules" => { "widget.remove" => "admin" }, "permissions" => [])], server: server)
+    res = h.op(opname: "remove", path: "/w/1")
+    assert_equal "rbac_denied", res["error"].code
+    assert_equal 0, calls.length
+    assert_equal 1, h.track(:@_rbac)["denied"]
+  end
+
+  def test_rbac_allows_a_held_permission
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac",
+      "rules" => { "widget.remove" => "admin" }, "permissions" => ["admin"])])
+    assert_equal true, h.op(opname: "remove", path: "/w/1")["ok"]
+    assert_equal 1, h.track(:@_rbac)["allowed"]
+  end
+
+  def test_rbac_rule_by_op_name_and_wildcard_grant
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac", "rules" => { "load" => "read" }, "permissions" => ["*"])])
+    assert_equal true, h.op["ok"]
+  end
+
+  def test_rbac_no_rule_allows_by_default_and_deny_blocks
+    skip_unless_feature("rbac")
+    allow = harness([fspec("rbac", "permissions" => [])])
+    assert_equal true, allow.op["ok"]
+    deny = harness([fspec("rbac", "deny" => true, "permissions" => [])])
+    assert_equal "rbac_denied", deny.op["error"].code
+  end
+
+
+  # === metrics ===
+
+  def test_metrics_counts_ok_and_err_per_op
+    skip_unless_feature("metrics")
+    skip_unless_feature("netsim")
+    h = harness([
+      fspec("netsim", "failTimes" => 1, "failStatus" => 500),
+      fspec("metrics"),
+    ])
+    h.op
+    h.op
+    h.op(opname: "list")
+    m = h.track(:@_metrics)
+    assert_equal 3, m["total"]["count"]
+    assert_equal 2, m["total"]["ok"]
+    assert_equal 1, m["total"]["err"]
+    assert_equal 2, m["ops"]["widget.load"]["count"]
+  end
+
+  def test_metrics_injected_clock
+    skip_unless_feature("metrics")
+    t = 0
+    h = harness([fspec("metrics", "now" => -> { t += 10 })])
+    h.op
+    m = h.track(:@_metrics)
+    assert_equal 1, m["total"]["count"]
+    assert_equal 10, m["total"]["totalMs"]
+    assert_equal 10, m["total"]["maxMs"]
+  end
+
+
+  # === sensitive names ===
+  # clean masks a value by the name of its field, and an operation or an actor
+  # is no field: a name holding a sensitive word reaches the sink in full.
+
+  def test_sensitive_names_metrics_the_sink_gets_the_counters_of_each_such_operation
+    skip_unless_feature("metrics")
+    seen = []
+    h = harness([fspec("metrics", "sink" => ->(m) { seen << m })])
+    h.op(entity: "api_key_scope", opname: "list")
+    h.op(entity: "token")
+    assert_equal 2, seen.length
+    assert_equal 1, seen[1]["ops"]["api_key_scope.list"]["count"]
+    assert_equal 1, seen[1]["ops"]["token.load"]["count"]
+    assert_equal 2, seen[1]["total"]["count"]
+  end
+
+  def test_sensitive_names_cost_the_sink_gets_each_such_actor_and_operation
+    skip_unless_feature("cost")
+    sink = []
+    h = harness([fspec("cost", "unit" => 1, "sink" => ->(r) { sink << r })])
+    h.op(entity: "api_key_scope", opname: "list", ctrl: { "actor" => "token-bot" })
+    assert_equal "api_key_scope", sink[0]["entity"]
+    assert_equal "token-bot", sink[0]["actor"]
+    cost = h.track(:@_cost)
+    assert_equal({ "calls" => 1, "amount" => 1 }, cost["ops"]["api_key_scope.list"])
+    assert_equal({ "calls" => 1, "amount" => 1 }, cost["actors"]["token-bot"])
+  end
+
+
+  # === telemetry ===
+
+  def test_telemetry_opens_spans_and_propagates_trace_headers
+    skip_unless_feature("telemetry")
+    server, calls = H.recording_server
+    spans = []
+    h = harness([fspec("telemetry", "exporter" => ->(s) { spans << s })], server: server)
+    res = h.op
+    assert_equal true, res["ok"]
+    t = h.track(:@_telemetry)
+    assert_equal 1, t["spans"].length
+    assert_equal 1, spans.length
+    sent = calls[0]["fetchdef"]["headers"]
+    assert_equal t["spans"][0]["traceId"], sent["X-Trace-Id"]
+    assert_match(/\A00-.+-.+-01\z/, sent["traceparent"])
+  end
+
+  def test_telemetry_records_a_failed_span_on_error
+    skip_unless_feature("telemetry")
+    skip_unless_feature("netsim")
+    h = harness([
+      fspec("netsim", "failTimes" => 1, "failStatus" => 500),
+      fspec("telemetry"),
+    ])
+    h.op
+    t = h.track(:@_telemetry)
+    assert_equal false, t["spans"][0]["ok"]
+    assert_equal 0, t["active"]
+  end
+
+  def test_telemetry_injected_idgen_and_clock
+    skip_unless_feature("telemetry")
+    h = harness([fspec("telemetry",
+      "idgen" => ->(k) { "#{k}-X" }, "now" => -> { 5 })])
+    h.op
+    span = h.track(:@_telemetry)["spans"][0]
+    assert_equal "trace-X", span["traceId"]
+    assert_equal 0, span["durationMs"]
+  end
+
+
+  # === debug ===
+
+  def test_debug_captures_a_redacted_trace_and_honours_on_entry_and_max
+    skip_unless_feature("debug")
+    seen = []
+    h = harness([fspec("debug", "max" => 1, "onEntry" => ->(e) { seen << e })])
+    h.op(headers: { "authorization" => "Bearer secret" })
+    h.op(opname: "list")
+    entries = h.track(:@_debug)["entries"]
+    assert_equal 1, entries.length # ring buffer capped at max
+    assert_equal 2, seen.length
+    # Masked by the SDK's own clean rule (authorization is a clean.keys
+    # name), which the feature's redact list now sits on top of.
+    assert_equal "[redacted]", seen[0]["headers"]["authorization"]
+  end
+
+  def test_debug_captures_failures
+    skip_unless_feature("debug")
+    skip_unless_feature("netsim")
+    h = harness([
+      fspec("netsim", "failTimes" => 1, "failStatus" => 500),
+      fspec("debug"),
+    ])
+    h.op
+    entry = h.track(:@_debug)["entries"][0]
+    assert_equal false, entry["ok"]
+    assert_equal 500, entry["status"]
+  end
+
+  def test_debug_injected_clock_and_custom_redact
+    skip_unless_feature("debug")
+    h = harness([fspec("debug", "now" => -> { 7 }, "redact" => ["x-secret"])])
+    h.op(headers: { "x-secret" => "hide", "x-ok" => "show" })
+    entry = h.track(:@_debug)["entries"][0]
+    assert_equal "[redacted]", entry["headers"]["x-secret"]
+    assert_equal "show", entry["headers"]["x-ok"]
+  end
+
+  def test_debug_trace_off_by_default_and_on_records_context_spec_fetchdef
+    skip_unless_feature("debug")
+    off = harness([fspec("debug")])
+    off.op
+    refute off.track(:@_debug)["entries"][0].key?("trace")
+
+    h = harness([fspec("debug", "trace" => true)])
+    h.op(opname: "create", reqdata: { "name" => "w1" }, query: { "q" => "x" },
+         body: { "name" => "w1" },
+         headers: { "authorization" => "Bearer secret", "x-plain" => "kept" })
+    trace = h.track(:@_debug)["entries"][0]["trace"]
+    assert_equal "create", trace["context"]["op"]
+    assert_equal ["name"], trace["context"]["reqdata"]
+    assert_equal "POST", trace["spec"]["method"]
+    assert_equal({ "q" => "x" }, trace["spec"]["query"])
+    assert_equal({ "name" => "w1" }, trace["spec"]["body"])
+    assert_equal "[redacted]", trace["spec"]["headers"]["authorization"]
+    assert_equal "POST", trace["fetchdef"]["method"]
+    assert_includes trace["fetchdef"]["url"], "q=x"
+    assert_equal "kept", trace["fetchdef"]["headers"]["x-plain"]
+  end
+
+  def test_debug_trace_keeps_the_body_size_never_a_sensitive_field
+    skip_unless_feature("debug")
+    field = "CANARY-PW-j4k8m2n6p0"
+    seen = []
+    server, calls = H.recording_server
+    h = harness([fspec("debug", "trace" => true, "onEntry" => ->(e) { seen << e })], server: server)
+    data = { "name" => "w1", "password" => field }
+    h.op(opname: "create", reqdata: data, body: data)
+    sent = calls[0]["fetchdef"]["body"]
+    assert_kind_of String, sent
+    assert_includes sent, field
+    [h.track(:@_debug)["entries"], *seen].each do |out|
+      refute_includes JSON.generate(out), field
+    end
+    fetchdef = h.track(:@_debug)["entries"][0]["trace"]["fetchdef"]
+    assert_equal sent.length, fetchdef["bodySize"]
+    refute fetchdef.key?("body")
+  end
+
+
+  # === audit ===
+
+  def test_audit_one_record_per_op_with_sink_and_actor
+    skip_unless_feature("audit")
+    skip_unless_feature("netsim")
+    sink = []
+    h = harness([
+      fspec("netsim", "failTimes" => 1, "failStatus" => 500),
+      fspec("audit", "actor" => "svc", "sink" => ->(r) { sink << r }, "max" => 5),
+    ])
+    h.op(opname: "remove", path: "/w/1")
+    h.op(ctrl: { "actor" => "per-call" })
+    recs = h.track(:@_audit)["records"]
+    assert_equal 2, recs.length
+    assert_equal "error", recs[0]["outcome"]
+    assert_equal "svc", recs[0]["actor"]
+    assert_equal "per-call", recs[1]["actor"]
+    assert_equal "ok", recs[1]["outcome"]
+    assert_equal 2, sink.length
+  end
+
+  def test_audit_default_actor_and_injected_clock
+    skip_unless_feature("audit")
+    h = harness([fspec("audit", "now" => -> { 42 })])
+    h.op
+    rec = h.track(:@_audit)["records"][0]
+    assert_equal "anonymous", rec["actor"]
+    assert_equal 42, rec["ts"]
+  end
+
+  def test_audit_bounds_the_record_list
+    skip_unless_feature("audit")
+    h = harness([fspec("audit", "max" => 2)])
+    h.op
+    h.op
+    h.op
+    recs = h.track(:@_audit)["records"]
+    assert_equal 2, recs.length
+    assert_equal [2, 3], recs.map { |r| r["seq"] }
+  end
+
+
+  # === action keys ===
+  # A custom action is "$action" in the request argument, and its keys name
+  # it: "<entity>.<op>:<action>", most specific first.
+
+  AUDIO = { "$action" => "audio", "id" => "e1" }.freeze
+  RECORD = { "id" => "e1" }.freeze
+  ACTION_RULES = { "episode.load" => "read", "episode.load:audio" => "audio" }.freeze
+
+  def test_action_keys_rbac_the_record_is_granted_and_the_action_refused
+    skip_unless_feature("rbac")
+    server, calls = H.recording_server
+    h = harness([fspec("rbac", "rules" => ACTION_RULES, "permissions" => ["read"])], server: server)
+    assert_equal true, h.op(entity: "episode", reqmatch: RECORD)["ok"]
+    res = h.op(entity: "episode", reqmatch: AUDIO)
+    assert_equal "rbac_denied", res["error"].code
+    assert_includes res["error"].message, "operation \"load:audio\""
+    assert_equal 1, calls.length
+    assert_equal "audio", h.track(:@_rbac)["last"]["action"]
+  end
+
+  def test_action_keys_rbac_the_action_is_granted_and_the_record_refused
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac", "rules" => ACTION_RULES, "permissions" => ["audio"])])
+    assert_equal "rbac_denied", h.op(entity: "episode", reqmatch: RECORD)["error"].code
+    refute h.track(:@_rbac)["last"].key?("action")
+    assert_equal true, h.op(entity: "episode", reqmatch: AUDIO)["ok"]
+  end
+
+  def test_action_keys_rbac_with_no_action_rule_an_action_falls_back_to_its_operation
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac", "rules" => { "episode.load" => "read" }, "permissions" => [])])
+    assert_equal "rbac_denied", h.op(entity: "episode", reqmatch: AUDIO)["error"].code
+  end
+
+  def test_action_keys_rbac_a_data_op_reads_its_action_from_reqdata
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac", "rules" => { "episode.create:upload" => "write" }, "permissions" => [])])
+    upload = { "$action" => "upload" }
+    assert_equal "rbac_denied", h.op(opname: "create", entity: "episode", reqdata: upload)["error"].code
+    assert_equal true, h.op(opname: "create", entity: "episode", reqmatch: upload)["ok"]
+  end
+
+  def test_action_keys_metrics_an_action_is_counted_apart_from_its_operation
+    skip_unless_feature("metrics")
+    h = harness([fspec("metrics")])
+    h.op(entity: "episode", reqmatch: RECORD)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    m = h.track(:@_metrics)
+    assert_equal 3, m["total"]["count"]
+    assert_equal 1, m["ops"]["episode.load"]["count"]
+    assert_equal 2, m["ops"]["episode.load:audio"]["count"]
+  end
+
+  def test_action_keys_audit_a_record_names_its_action_and_a_plain_one_has_none
+    skip_unless_feature("audit")
+    h = harness([fspec("audit")])
+    h.op(entity: "episode", reqmatch: RECORD)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    recs = h.track(:@_audit)["records"]
+    refute recs[0].key?("action")
+    assert_equal "load", recs[0]["op"]
+    assert_equal "audio", recs[1]["action"]
+    assert_equal "load", recs[1]["op"]
+  end
+
+  def test_action_keys_cost_an_action_is_priced_and_attributed_apart_from_its_operation
+    skip_unless_feature("cost")
+    sink = []
+    h = harness([fspec("cost",
+      "rates" => { "episode.load" => 1, "episode.load:audio" => 5 },
+      "sink" => ->(r) { sink << r })])
+    h.op(entity: "episode", reqmatch: RECORD)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    cost = h.track(:@_cost)
+    assert_equal 6, cost["total"]["amount"]
+    assert_equal({ "calls" => 1, "amount" => 1 }, cost["ops"]["episode.load"])
+    assert_equal({ "calls" => 1, "amount" => 5 }, cost["ops"]["episode.load:audio"])
+    refute sink[0].key?("action")
+    assert_equal "audio", sink[1]["action"]
+    assert_equal "audio", cost["last"]["action"]
+  end
+
+  def test_action_keys_cost_an_action_with_no_rate_of_its_own_takes_its_operations
+    skip_unless_feature("cost")
+    h = harness([fspec("cost", "rates" => { "episode.load" => 2, "*" => 9 })])
+    h.op(entity: "episode", reqmatch: AUDIO)
+    assert_equal({ "calls" => 1, "amount" => 2 }, h.track(:@_cost)["ops"]["episode.load:audio"])
+  end
+
+  # An action is the caller's own string, so what a consumer reads of it is
+  # cleaned; the rule or rate it names still matches the raw action.
+  SECRET_ACTION = "CANARY-ACTION-k9x2m7q4p1"
+  SECRET_REQ = { "$action" => SECRET_ACTION, "id" => "e1" }.freeze
+
+  def test_action_keys_rbac_a_secret_action_is_cleaned_in_its_record
+    skip_unless_feature("rbac")
+    h = harness([fspec("rbac", "rules" => { "episode.load:#{SECRET_ACTION}" => "never" }, "permissions" => [])])
+    h.register_secret(SECRET_ACTION)
+    assert_equal "rbac_denied", h.op(entity: "episode", reqmatch: SECRET_REQ)["error"].code
+    last = h.track(:@_rbac)["last"]
+    assert_equal "[redacted]", last["action"]
+    refute_includes JSON.generate(last), SECRET_ACTION
+  end
+
+  def test_action_keys_metrics_a_secret_action_is_cleaned_in_its_bucket_name
+    skip_unless_feature("metrics")
+    h = harness([fspec("metrics")])
+    h.register_secret(SECRET_ACTION)
+    h.op(entity: "episode", reqmatch: SECRET_REQ)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    ops = h.track(:@_metrics)["ops"]
+    assert(ops.keys.none? { |k| k.include?(SECRET_ACTION) }, ops.keys.inspect)
+    assert_equal 1, ops["episode.load:[redacted]"]["count"]
+    assert_equal 1, ops["episode.load:audio"]["count"]
+  end
+
+  def test_action_keys_cost_a_secret_action_is_cleaned_in_its_bucket_name
+    skip_unless_feature("cost")
+    h = harness([fspec("cost", "rates" => { "episode.load:#{SECRET_ACTION}" => 5, "episode.load" => 1 })])
+    h.register_secret(SECRET_ACTION)
+    h.op(entity: "episode", reqmatch: SECRET_REQ)
+    h.op(entity: "episode", reqmatch: AUDIO)
+    cost = h.track(:@_cost)
+    assert(cost["ops"].keys.none? { |k| k.include?(SECRET_ACTION) }, cost["ops"].keys.inspect)
+    assert_equal({ "calls" => 1, "amount" => 5 }, cost["ops"]["episode.load:[redacted]"])
+    assert_equal({ "calls" => 1, "amount" => 1 }, cost["ops"]["episode.load:audio"])
+  end
+
+  def test_action_keys_a_sensitive_action_key_masks_the_action
+    skip_unless_feature("rbac")
+    skip_unless_feature("metrics")
+    skip_unless_feature("cost")
+    h = harness([
+      fspec("rbac", "rules" => { "episode.load:audio" => "read" }, "permissions" => ["read"]),
+      fspec("metrics"),
+      fspec("cost", "rates" => { "episode.load:audio" => 3 }),
+    ])
+    h.clean_config["keys"] << "action"
+    assert_equal true, h.op(entity: "episode", reqmatch: AUDIO)["ok"]
+    assert_equal "[redacted]", h.track(:@_rbac)["last"]["action"]
+    assert_equal ["episode.load:[redacted]"], h.track(:@_metrics)["ops"].keys
+    assert_equal({ "episode.load:[redacted]" => { "calls" => 1, "amount" => 3 } }, h.track(:@_cost)["ops"])
+  end
+
+  def test_action_keys_a_secret_action_stays_raw_with_clean_off
+    skip_unless_feature("metrics")
+    h = harness([fspec("metrics")])
+    h.register_secret(SECRET_ACTION)
+    h.clean_config["active"] = false
+    h.op(entity: "episode", reqmatch: SECRET_REQ)
+    assert_equal 1, h.track(:@_metrics)["ops"]["episode.load:#{SECRET_ACTION}"]["count"]
+  end
+
+
+  # === per-call state ===
+
+  def test_no_feature_keeps_a_context_past_its_call
+    skip_unless_feature("netsim")
+    names = %w[audit debug telemetry metrics cost].select { |n| H.has_feature?(n) }
+    skip "no feature here keeps per-call state" if names.empty?
+    h = harness([fspec("netsim", "failEvery" => 2, "failStatus" => 500)] +
+      names.map { |n| fspec(n) })
+    20.times { |i| h.op(path: "/w/#{i}") }
+    names.each do |n|
+      f = h.feature(n)
+      f.instance_variables.each do |iv|
+        table = f.instance_variable_get(iv)
+        next unless table.is_a?(Hash)
+        held = table.keys.count { |k| k.is_a?(DotwaveContext) }
+        assert_equal 0, held, "#{n} #{iv} still holds #{held} context(s) after 20 calls"
+      end
+    end
+    assert_equal 20, h.track(:@_audit)["records"].length if names.include?("audit")
+  end
+
+
+  # === one call, one id ===
+
+  def test_telemetry_debug_and_audit_carry_one_calls_context_id
+    skip_unless_feature("telemetry")
+    skip_unless_feature("debug")
+    skip_unless_feature("audit")
+    h = harness([fspec("telemetry"), fspec("debug"), fspec("audit")])
+    h.op
+    h.op(opname: "list")
+    ids = ->(recs) { recs.map { |r| r["correlationId"] } }
+    calls = ids.call(h.track(:@_audit)["records"])
+    assert_equal 2, calls.length
+    assert calls.all? { |id| id.is_a?(String) && !id.empty? }, calls.inspect
+    refute_equal calls[0], calls[1]
+    assert_equal calls, ids.call(h.track(:@_telemetry)["spans"])
+    assert_equal calls, ids.call(h.track(:@_debug)["entries"])
+  end
+
+
+  # === clienttrack ===
+
+  def test_clienttrack_stable_client_id_unique_request_ids_and_ua
+    skip_unless_feature("clienttrack")
+    server, calls = H.recording_server
+    h = harness([fspec("clienttrack",
+      "clientName" => "Acme", "clientVersion" => "2.0.0")], server: server)
+    h.ready
+    h.op
+    h.op
+    h0 = calls[0]["fetchdef"]["headers"]
+    h1 = calls[1]["fetchdef"]["headers"]
+    assert_equal "Acme/2.0.0", h0["User-Agent"]
+    assert_equal h0["X-Client-Id"], h1["X-Client-Id"]
+    refute_equal h0["X-Request-Id"], h1["X-Request-Id"]
+    assert_equal 2, h.track(:@_clienttrack)["requests"]
+  end
+
+  def test_clienttrack_does_not_clobber_a_caller_user_agent
+    skip_unless_feature("clienttrack")
+    server, calls = H.recording_server
+    h = harness([fspec("clienttrack")], server: server)
+    h.ready
+    h.op(headers: { "User-Agent" => "mine" })
+    assert_equal "mine", calls[0]["fetchdef"]["headers"]["User-Agent"]
+  end
+
+  def test_clienttrack_injected_idgen_and_fixed_session
+    skip_unless_feature("clienttrack")
+    server, calls = H.recording_server
+    h = harness([fspec("clienttrack",
+      "sessionId" => "S1", "idgen" => ->(k) { "#{k}-1" })], server: server)
+    h.ready
+    h.op
+    assert_equal "S1", calls[0]["fetchdef"]["headers"]["X-Client-Id"]
+    assert_equal "request-1", calls[0]["fetchdef"]["headers"]["X-Request-Id"]
+  end
+
+  def test_clienttrack_lazily_creates_the_session_id
+    skip_unless_feature("clienttrack")
+    server, calls = H.recording_server
+    h = harness([fspec("clienttrack")], server: server)
+    # no ready() -> PreRequest lazily creates the session id
+    h.op
+    refute_nil calls[0]["fetchdef"]["headers"]["X-Client-Id"]
+  end
+
+
+  # === paging ===
+
+  def test_paging_stamps_page_limit_and_reads_header_signals
+    skip_unless_feature("paging")
+    server, calls = H.recording_server { |_n, _fd|
+      [H.make_response(200, { "items" => [1, 2] },
+        "x-next-page" => "2", "x-total-count" => "5",
+        "link" => "</w?page=2>; rel=\"next\""), nil]
+    }
+    h = harness([fspec("paging", "limit" => 2)], server: server)
+    res = h.op(opname: "list", path: "/w")
+    assert_match(/[?&]page=1(&|\z)/, calls[0]["url"])
+    assert_match(/[?&]limit=2(&|\z)/, calls[0]["url"])
+    paging = res["result"].paging
+    assert_equal 2, paging["nextPage"]
+    assert_equal 5, paging["totalCount"]
+    assert_equal "/w?page=2", paging["next"]
+    assert_equal true, paging["hasMore"]
+  end
+
+  def test_paging_body_cursor_and_explicit_cursor_request
+    skip_unless_feature("paging")
+    server, calls = H.recording_server { |_n, _fd|
+      [H.make_response(200, { "nextCursor" => "abc", "hasMore" => true }), nil]
+    }
+    h = harness([fspec("paging")], server: server)
+    res = h.op(opname: "list", path: "/w", ctrl: { "paging" => { "cursor" => "xyz" } })
+    assert_match(/[?&]cursor=xyz(&|\z)/, calls[0]["url"])
+    assert_equal "abc", res["result"].paging["cursor"]
+    assert_equal true, res["result"].paging["hasMore"]
+  end
+
+  def test_paging_snake_case_signals_and_ctrl_write_back
+    skip_unless_feature("paging")
+    server, calls = H.recording_server { |n, _fd|
+      body = 1 == n ? { "has_more" => true, "next_cursor" => "c2" } : { "has_more" => false }
+      [H.make_response(200, body), nil]
+    }
+    h = harness([fspec("paging")], server: server)
+    pg = {}
+    ctrl = { "paging" => pg }
+    res = h.op(opname: "list", path: "/w", ctrl: ctrl)
+    assert_equal true, res["result"].paging["hasMore"]
+    assert_equal "c2", res["result"].paging["cursor"]
+    assert_equal "c2", pg["cursor"], "record written back into ctrl"
+    assert_equal true, pg["hasMore"]
+    h.op(opname: "list", path: "/w", ctrl: ctrl)
+    assert_match(/[?&]cursor=c2(&|\z)/, calls[1]["url"])
+    assert_equal false, pg["hasMore"]
+    assert_nil pg["cursor"]
+  end
+
+  def test_paging_continues_from_written_back_next_page
+    skip_unless_feature("paging")
+    server, calls = H.recording_server { |n, _fd|
+      body = 1 == n ? { "next_page" => 2 } : {}
+      [H.make_response(200, body, "x-page" => n.to_s), nil]
+    }
+    h = harness([fspec("paging")], server: server)
+    pg = {}
+    ctrl = { "paging" => pg }
+    h.op(opname: "list", path: "/w", ctrl: ctrl)
+    assert_equal 1, pg["page"]
+    assert_equal 2, pg["nextPage"]
+    assert_equal true, pg["hasMore"]
+    h.op(opname: "list", path: "/w", ctrl: ctrl)
+    assert_match(/[?&]page=2(&|\z)/, calls[1]["url"])
+    assert_equal false, pg["hasMore"]
+  end
+
+  def test_paging_non_list_op_is_not_paged
+    skip_unless_feature("paging")
+    server, calls = H.recording_server
+    h = harness([fspec("paging")], server: server)
+    res = h.op(path: "/w/1")
+    refute_match(/[?&]page=/, calls[0]["url"])
+    assert_nil res["result"].paging
+  end
+
+
+  # === streaming ===
+
+  def test_streaming_streams_list_items
+    skip_unless_feature("streaming")
+    clock = H::Clock.new
+    server, _calls = H.recording_server { |_n, _fd|
+      [H.make_response(200, ["a", "b", "c"]), nil]
+    }
+    h = harness([fspec("streaming",
+      "chunkDelay" => 5, "sleep" => clock.sleeper)], server: server)
+    res = h.op(opname: "list", path: "/w")
+    assert_equal true, res["result"].streaming
+    seen = res["result"].stream.to_a
+    assert_equal ["a", "b", "c"], seen
+    assert_equal 15, clock.time
+    assert_equal 1, h.track(:@_streaming)["opened"]
+  end
+
+  def test_streaming_batches_with_chunk_size
+    skip_unless_feature("streaming")
+    server, _calls = H.recording_server { |_n, _fd|
+      [H.make_response(200, [1, 2, 3, 4, 5]), nil]
+    }
+    h = harness([fspec("streaming", "chunkSize" => 2)], server: server)
+    res = h.op(opname: "list", path: "/w")
+    assert_equal [[1, 2], [3, 4], [5]], res["result"].stream.to_a
+  end
+
+  def test_streaming_non_list_op_is_not_streamed
+    skip_unless_feature("streaming")
+    h = harness([fspec("streaming")])
+    res = h.op
+    assert_nil res["result"].streaming
+  end
+
+
+  # === proxy ===
+
+  def test_proxy_routes_and_invokes_an_agent_factory
+    skip_unless_feature("proxy")
+    server, calls = H.recording_server
+    agent_url = nil
+    h = harness([fspec("proxy",
+      "url" => "http://proxy:8080",
+      "agent" => ->(u, _target) { agent_url = u; { "a" => 1 } })], server: server)
+    h.op
+    assert_equal "http://proxy:8080", calls[0]["fetchdef"]["proxy"]
+    assert_equal({ "a" => 1 }, calls[0]["fetchdef"]["dispatcher"])
+    assert_equal "http://proxy:8080", agent_url
+    assert_equal 1, h.track(:@_proxy)["routed"]
+  end
+
+  def test_proxy_bypasses_no_proxy_hosts
+    skip_unless_feature("proxy")
+    server, calls = H.recording_server
+    h = harness([fspec("proxy",
+      "url" => "http://proxy:8080", "noProxy" => ["api.test"])],
+      server: server, base: "http://api.test")
+    h.op
+    assert_nil calls[0]["fetchdef"]["proxy"]
+  end
+
+  def test_proxy_from_env_reads_https_proxy
+    skip_unless_feature("proxy")
+    prev = ENV["HTTPS_PROXY"]
+    ENV["HTTPS_PROXY"] = "http://env-proxy:8080"
+    begin
+      server, calls = H.recording_server
+      h = harness([fspec("proxy", "fromEnv" => true)], server: server)
+      h.op
+      assert_equal "http://env-proxy:8080", calls[0]["fetchdef"]["proxy"]
+    ensure
+      if prev.nil?
+        ENV.delete("HTTPS_PROXY")
+      else
+        ENV["HTTPS_PROXY"] = prev
+      end
+    end
+  end
+
+  def test_proxy_inactive_or_without_url_is_a_no_op
+    skip_unless_feature("proxy")
+    server, calls = H.recording_server
+    h = harness([fspec("proxy", "active" => false)], server: server)
+    h.op
+    assert_nil calls[0]["fetchdef"]["proxy"]
+
+    server2, calls2 = H.recording_server
+    h2 = harness([fspec("proxy")], server: server2)
+    h2.op
+    assert_nil calls2[0]["fetchdef"]["proxy"]
+  end
+
+
+  # === composition ===
+
+  def test_cache_plus_netsim_a_hit_skips_the_simulated_failure
+    skip_unless_feature("cache")
+    skip_unless_feature("netsim")
+    h = harness([
+      fspec("netsim", "failEvery" => 2),
+      fspec("cache", "ttl" => 10000),
+    ])
+    assert_equal true, h.op(path: "/w")["ok"]
+    assert_equal true, h.op(path: "/w")["ok"]
+    assert_equal 1, h.track(:@_netsim)["calls"]
+  end
+
+  # === file transfers: retry, metrics, audit, validate ===
+
+  def retrying(options = {}, &reply)
+    server, calls = H.recording_server(&reply)
+    h = harness([fspec("retry", { "minDelay" => 0, "jitter" => false,
+      "sleep" => H::Clock.new.sleeper }.merge(options))], server: server)
+    fetch = ->(fetchdef) {
+      res, err = h.utility.fetcher.call(h.rootctx, "http://api.test/x", fetchdef)
+      err || res
+    }
+    [fetch, calls]
+  end
+
+  def test_file_transfer_retry_sends_a_stream_body_again_only_from_its_reopen
+    skip_unless_feature("retry")
+    bodies = []
+    opened = 0
+    fetch, calls = retrying { |n, fd|
+      bodies << fd["body"].read
+      [H.make_response(n < 3 ? 503 : 200), nil]
+    }
+    res = fetch.call({ "method" => "PUT", "headers" => {}, "body" => StringIO.new("B"),
+      "reopen" => -> { opened += 1; StringIO.new("B") } })
+    assert_equal 200, res["status"]
+    assert_equal 2, opened
+    assert_equal ["B", "B", "B"], bodies
+    refute_same calls[0]["fetchdef"]["body"], calls[1]["fetchdef"]["body"]
+  end
+
+  def test_file_transfer_without_a_reopen_the_first_failure_is_final
+    skip_unless_feature("retry")
+    fetch, calls = retrying { |_n, _fd| [H.make_response(503), nil] }
+    err = fetch.call({ "method" => "PUT", "headers" => {}, "body" => StringIO.new("B") })
+    assert_equal 1, calls.length
+    assert_equal "binary_source_spent", err.code
+    assert_match(/status 503/, err.message)
+    assert_match(/cannot be sent again/, err.message)
+    assert_equal 503, err.cause["status"]
+  end
+
+  def test_file_transfer_a_stream_body_is_retried_only_on_a_repeatable_method
+    skip_unless_feature("retry")
+    post, pcalls = retrying { |_n, _fd| [H.make_response(503), nil] }
+    res = post.call({ "method" => "POST", "headers" => {}, "body" => StringIO.new("B"),
+      "reopen" => -> { StringIO.new("B") } })
+    assert_equal 1, pcalls.length
+    assert_equal 503, res["status"]
+
+    keyed, kcalls = retrying { |n, _fd| [H.make_response(n < 2 ? 503 : 200), nil] }
+    res = keyed.call({ "method" => "POST", "headers" => { "Idempotency-Key" => "k1" },
+      "body" => StringIO.new("B"), "reopen" => -> { StringIO.new("B") } })
+    assert_equal 200, res["status"]
+    assert_equal 2, kcalls.length
+
+    plain, bcalls = retrying { |n, _fd| [H.make_response(n < 3 ? 503 : 200), nil] }
+    assert_equal 200, plain.call({ "method" => "POST", "headers" => {}, "body" => "\x01".b })["status"]
+    assert_equal 3, bcalls.length
+  end
+
+  def test_file_transfer_retry_never_rerequests_a_download_that_failed_inside_its_body
+    skip_unless_feature("retry")
+    fetch, calls = retrying { |_n, _fd|
+      [H.make_response(200).merge("stream" => Enumerator.new { |y| y << "half"; raise "cut" }), nil]
+    }
+    res = fetch.call({ "method" => "GET", "headers" => {},
+      "transfer" => { "slot" => "a", "direction" => "read" } })
+    assert_equal 200, res["status"]
+    assert_raises(RuntimeError, /cut/) { res["stream"].each { |_c| nil } }
+    assert_equal 1, calls.length
+  end
+
+  def test_file_transfer_metrics_and_audit_count_the_bytes_a_transfer_moved
+    skip_unless_feature("metrics")
+    skip_unless_feature("audit")
+    h = harness([fspec("metrics"), fspec("audit")])
+    h.op(entity: "episode", reqmatch: AUDIO,
+      ctrl: { "transfer" => { "slot" => "audio", "direction" => "read", "count" => 5 } })
+    h.op(entity: "episode", reqmatch: AUDIO,
+      ctrl: { "transfer" => { "slot" => "audio", "direction" => "read", "bytes" => "ZQZ".b } })
+    h.op(opname: "update", entity: "episode", reqdata: { "$action" => "audio" }, body: "WXYZ".b,
+      ctrl: { "transfer" => { "slot" => "audio", "direction" => "write" } })
+    h.op(opname: "list", entity: "episode")
+    m = h.track(:@_metrics)
+    assert_equal({ "read" => 8, "written" => 4 }, m["total"]["bytes"])
+    assert_equal({ "read" => 8, "written" => 0 }, m["ops"]["episode.load:audio"]["bytes"])
+    refute m["ops"]["episode.list"].key?("bytes")
+    recs = h.track(:@_audit)["records"]
+    assert_equal [["load", "audio", 5], ["load", "audio", 3], ["update", "audio", 4], ["list", nil, nil]],
+      recs.map { |r| [r["op"], r["slot"], r["bytes"]] }
+    refute recs[3].key?("slot")
+    refute recs[3].key?("bytes")
+    seen = JSON.generate({ "m" => m, "recs" => recs.map { |r| r.reject { |_k, v| v.is_a?(Proc) } } })
+    refute_includes seen, "ZQZ"
+    refute_includes seen, "WXYZ"
+  end
+
+  VALIDATE_SPEC = { "episode" => { "op" => { "create" => {
+    "`$OPEN`" => true, "title" => "`$STRING`", "audio" => "`$STRING`",
+  } } } }.freeze
+
+  def test_file_transfer_validate_checks_a_lifted_binary_field_as_file_content
+    skip_unless_feature("validate")
+    h = harness([])
+    seen = []
+    run = ->(sources, strict = false) {
+      v = DotwaveFeatures.make_feature("validate")
+      v.init(h.rootctx, { "active" => true, "strict" => strict, "onInvalid" => ->(x) { seen << x } })
+      v.instance_variable_set(:@spec, strict ? v._close(VALIDATE_SPEC) : VALIDATE_SPEC)
+      ctx = h.utility.make_context.call({ "opname" => "create", "entity" => H::FakeEntity.new("episode"),
+        "reqdata" => { "title" => "t" } }, h.rootctx)
+      ctx.sources = sources
+      v.PreSpec(ctx)
+    }
+    src = DotwaveBinary.bytes("RIFF-CONTENT", { "type" => "audio/wav" })
+    assert_nil run.call({ "audio" => src })
+    assert_nil run.call({ "audio" => src }, true)
+    assert_nil run.call({ "audio" => [src, "\x00\x01".b, "text"] })
+    bad = run.call({ "audio" => 7 })
+    assert_equal "validate_failed", bad.code
+    assert_match(/audio to be file content/, bad.message)
+    assert_match(/audio/, run.call({}).message)
+    refute_includes JSON.generate(seen), "RIFF-CONTENT"
+
+    ctx = h.utility.make_context.call({ "opname" => "create", "entity" => H::FakeEntity.new("episode"),
+      "reqdata" => { "title" => src },
+      "point" => { "body" => { "kind" => "multipart",
+        "fields" => [{ "name" => "audio", "binary" => true }, { "name" => "title" }] } } }, h.rootctx)
+    assert_equal "binary_source_refused", DotwaveUtilities.lift_sources(ctx).code
+  end
+
+
+  # === the test feature's byte store, at the mock transport ===
+
+  FILE_POINT = {
+    "parts" => ["doc", "{id}", "file"], "select" => { "$action" => "file", "exist" => ["id"] },
+    "args" => { "params" => [{ "name" => "id", "reqd" => true }] }, "alias" => {},
+  }.freeze
+  READ_POINT = FILE_POINT.merge("response" => { "kind" => "raw", "media" => "text/plain", "binary" => true }).freeze
+  WRITE_POINT = FILE_POINT.merge("body" => { "kind" => "raw", "media" => "text/plain", "binary" => true }).freeze
+  CREATE_POINT = { "parts" => ["doc"], "args" => {}, "alias" => {},
+    "body" => { "kind" => "multipart", "media" => "multipart/form-data",
+      "fields" => [{ "name" => "file", "binary" => true }, { "name" => "title" }] } }.freeze
+  STORE_CONFIG = { "entity" => { "doc" => { "op" => {
+    "load" => { "points" => [{ "parts" => ["doc", "{id}"],
+      "args" => { "params" => [{ "name" => "id", "reqd" => true }] } }, READ_POINT] },
+    "update" => { "points" => [WRITE_POINT] },
+    "create" => { "points" => [CREATE_POINT] },
+  } } } }.freeze
+
+  def store_seed
+    { "entity" => { "doc" => { "d1" => { "title" => "t" } } },
+      "binary" => { "doc" => { "d1" => { "file" => { "data" => "0123456789", "type" => "text/plain" } } } } }
+  end
+
+  def store(seeds)
+    utility = DotwaveUtility.new
+    root = utility.make_context.call({ "client" => H::FakeClient.new({}), "utility" => utility,
+      "config" => DotwaveStruct.clone(STORE_CONFIG) }, nil)
+    inst = DotwaveFeatures.make_feature("test")
+    inst.init(root, seeds)
+    call = ->(opname, point, headers = {}, body = nil, explain = nil, match = { "id" => "d1", "$action" => "file" },
+              data = { "$action" => "file" }) {
+      ctx = utility.make_context.call({ "opname" => opname, "entity" => H::FakeEntity.new("doc"),
+        "point" => DotwaveStruct.clone(point), "reqmatch" => match, "reqdata" => data,
+        "ctrl" => explain.nil? ? {} : { "explain" => explain } }, root)
+      res, _err = utility.fetcher.call(ctx, "doc/d1/file", { "method" => "GET", "headers" => headers, "body" => body })
+      res
+    }
+    [inst, call]
+  end
+
+  def body_of(res)
+    stream = res["stream"]
+    stream.nil? ? "" : stream.map(&:b).join.b
+  end
+
+  def test_store_a_read_answers_the_bytes_with_their_validators
+    _inst, call = store(store_seed)
+    res = call.call("load", READ_POINT)
+    assert_equal 200, res["status"]
+    assert_equal "0123456789", body_of(res)
+    assert_equal "text/plain", res["headers"]["content-type"]
+    assert_equal "10", res["headers"]["content-length"]
+    assert_equal "bytes", res["headers"]["accept-ranges"]
+    assert_equal 1, (res["headers"]["etag"] =~ /\A"[0-9a-f]{32}"\z/) ? 1 : 0
+    assert_equal "sha-256=:#{[Digest::SHA256.digest('0123456789')].pack('m0')}:", res["headers"]["repr-digest"]
+  end
+
+  def test_store_one_range_answers_206_and_an_unsatisfiable_one_416
+    _inst, call = store(store_seed)
+    [
+      ["bytes=2-4", 206, "234", "bytes 2-4/10"],
+      ["bytes=7-", 206, "789", "bytes 7-9/10"],
+      ["bytes=-3", 206, "789", "bytes 7-9/10"],
+      ["bytes=8-20", 206, "89", "bytes 8-9/10"],
+      ["bytes=-20", 206, "0123456789", "bytes 0-9/10"],
+      ["bytes=10-", 416, "", "bytes */10"],
+      ["bytes=-0", 416, "", "bytes */10"],
+      ["bytes=4-2", 200, "0123456789", ""],
+      ["bytes=0-1,4-5", 200, "0123456789", ""],
+    ].each do |range, status, body, crange|
+      res = call.call("load", READ_POINT, { "Range" => range })
+      assert_equal status, res["status"], range
+      assert_equal body, body_of(res), range
+      assert_equal crange, res["headers"]["content-range"].to_s, range
+      assert_equal body.length.to_s, res["headers"]["content-length"], range if status == 206
+    end
+  end
+
+  def test_store_if_none_match_304_if_match_412_a_stale_if_range_the_whole
+    _inst, call = store(store_seed)
+    etag = call.call("load", READ_POINT)["headers"]["etag"]
+    assert_equal 304, call.call("load", READ_POINT, { "if-none-match" => etag })["status"]
+    assert_equal 304, call.call("load", READ_POINT, { "if-none-match" => "\"other\", W/#{etag}" })["status"]
+    assert_equal 200, call.call("load", READ_POINT, { "if-none-match" => "\"other\"" })["status"]
+    assert_equal 412, call.call("load", READ_POINT, { "if-match" => "\"other\"" })["status"]
+    assert_equal 200, call.call("load", READ_POINT, { "if-match" => etag })["status"]
+    assert_equal 412, call.call("load", READ_POINT, { "if-match" => "W/#{etag}" })["status"]
+    assert_equal 200, call.call("load", READ_POINT, { "range" => "bytes=0-0", "if-range" => "\"other\"" })["status"]
+    assert_equal 206, call.call("load", READ_POINT, { "range" => "bytes=0-0", "if-range" => etag })["status"]
+  end
+
+  def test_store_a_write_stores_the_bytes_honours_its_conditions_and_a_digest
+    inst, call = store(store_seed)
+    before = call.call("load", READ_POINT)["headers"]["etag"]
+    assert_equal 412, call.call("update", WRITE_POINT, { "if-match" => "\"other\"" }, "x")["status"]
+    assert_equal 412, call.call("update", WRITE_POINT, { "if-none-match" => "*" }, "x")["status"]
+    assert_equal 400, call.call("update", WRITE_POINT, { "repr-digest" => "sha-256=:AAAA:" }, "x")["status"]
+
+    put = call.call("update", WRITE_POINT, { "content-type" => "image/png", "if-match" => before }, "\x00\xff\x01".b)
+    assert_equal 200, put["status"]
+    assert_equal({ "title" => "t", "id" => "d1" }, put["json"].call)
+    res = call.call("load", READ_POINT)
+    assert_equal "\x00\xff\x01".b, body_of(res)
+    assert_equal "image/png", res["headers"]["content-type"]
+    refute_equal before, res["headers"]["etag"]
+
+    sum = [Digest::SHA256.digest("abc")].pack("m0")
+    assert_equal 200, call.call("update", WRITE_POINT, { "repr-digest" => "sha-256=:#{sum}:" },
+      StringIO.new("abc"))["status"]
+    assert_equal "abc", body_of(call.call("load", READ_POINT))
+    assert_equal ["etag", "size", "type"], inst.slots["doc"]["d1"]["file"].keys.sort
+  end
+
+  def test_store_a_slot_never_written_or_of_a_missing_record_answers_404
+    _inst, call = store({ "entity" => { "doc" => { "d1" => {} } } })
+    assert_equal 404, call.call("load", READ_POINT)["status"]
+    assert_equal 404, call.call("load", READ_POINT, { "if-match" => "*" })["status"]
+    _none, nocall = store({ "entity" => { "doc" => {} } })
+    assert_equal 404, nocall.call("update", WRITE_POINT, {}, "x")["status"]
+  end
+
+  def test_store_bytes_never_enter_a_record_or_the_explain_output
+    inst, call = store(store_seed)
+    explain = {}
+    body_of(call.call("load", READ_POINT, {}, nil, explain))
+    assert_equal inst.slots["doc"]["d1"]["file"], explain["test"]["slot"]
+    assert_equal 10, explain["test"]["slot"]["size"]
+    leaked = JSON.generate({ "explain" => explain, "slots" => inst.slots })
+    refute_includes leaked, "0123456789"
+  end
+
+  def test_store_a_multipart_create_fills_the_slot_of_its_binary_field
+    _inst, call = store({ "entity" => { "doc" => {} } })
+    body = "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\"\r\n" \
+      "Content-Type: image/png\r\n\r\n\x00PART\r\n--B\r\nContent-Disposition: form-data; " \
+      "name=\"title\"\r\n\r\nT\r\n--B--\r\n"
+    made = call.call("create", CREATE_POINT, { "content-type" => "multipart/form-data; boundary=B" },
+      body.b, nil, {}, { "title" => "T", "id" => "d9" })
+    assert_equal({ "title" => "T", "id" => "d9" }, made["json"].call)
+    res = call.call("load", READ_POINT, {}, nil, nil, { "id" => "d9", "$action" => "file" })
+    assert_equal "\x00PART".b, body_of(res)
+    assert_equal "image/png", res["headers"]["content-type"]
+  end
+
+end

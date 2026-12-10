@@ -1,0 +1,26 @@
+$kind: collection
+id: b87b6b47-08cf-5cfc-bc3c-df3f875e6306
+description: |-
+  The record of one session, with its status, timings, close reason and usage: list them by time and status, read one, or delete one.
+
+  The **session** entity. Its requests address one record by `{{session_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+  | `admitted_at` | any | yes |  |
+  | `close_reason` | any | yes |  |
+  | `closed_at` | any | yes |  |
+  | `configuration` | object | yes |  |
+  | `connected_at` | any | yes |  |
+  | `created_at` | integer | yes |  |
+  | `expires_at` | integer | yes |  |
+  | `id` | string | yes |  |
+  | `metadata` | object | yes |  |
+  | `model` | string | yes |  |
+  | `object` | string | yes |  |
+  | `pool` | string | yes |  |
+  | `project_id` | string | yes |  |
+  | `region` | string | yes |  |
+  | `status` | string | yes |  |
+  | `usage` | object | yes |  |
+order: 7000

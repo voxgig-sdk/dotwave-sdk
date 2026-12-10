@@ -1,0 +1,6 @@
+/dist/
+/dotwave-cli
+/go-cli
+/go.work
+/go.work.sum
+.jostraca/

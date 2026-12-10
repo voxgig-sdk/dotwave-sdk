@@ -1,0 +1,1446 @@
+-- Dotwave SDK secrets feature test
+--
+-- Behavioural tests for the secrets feature (vendored @voxgig/sekreto) -
+-- the lua port of tm/go/test/feature/secrets/secrets_feature_test.go.
+--
+-- The contract under test: the `apikey` OPTION keeps its exact old meaning
+-- and always wins, because the feature places it FIRST in the provider
+-- chain (a `memory` store named `options`) - explicit-beats-lookup falls
+-- out of sekreto's first-hit rule rather than from special-case logic.
+-- With the feature inactive nothing changes at all. With it active and the
+-- option unset, the chain (a memory store, a custom provider, a vault)
+-- supplies the credential instead.
+--
+-- This file lives in the test `feature/` container on purpose: `target
+-- add` trims it, along with the feature source and the vendored library,
+-- for a project whose model does not select `secrets`.
+--
+-- HOW EVERY CASE IS BUILT, and why:
+--
+--   * a LIVE client (`sdk.new`), so `system.fetch` really is the transport
+--     and the credential is asserted ON THE WIRE - an options-level
+--     assertion passes for a port that never consults the value;
+--   * the feature handed in through `extend` unless the generated config
+--     already installed it, so the suite holds in any generated tree;
+--   * a refusal asserted on sekreto's OWN message, never on "some error";
+--   * and a CONTROL leg beside every refusal: the same construction with a
+--     working provider must reach the same transport EXACTLY ONCE, so a
+--     zero on the refused side means REFUSED rather than UNWIRED.
+--
+-- Two things Lua cannot do that the other ports' suites do. It cannot set
+-- an environment variable, so the chain's stores are `memory`, `file` and
+-- custom providers rather than `env`; and it cannot spell `auth = nil` in
+-- an options table (a table stores no nil, and validate then fills the
+-- default), so the suppression is exercised in the one form that IS
+-- expressible - clearing `client.options.auth` after construction - and
+-- pinned there.
+
+local sdk = require("dotwave_sdk")
+local SecretsFeature = require("feature.secrets_feature")
+local sekreto = require("feature.secrets.sekreto")
+local base64 = require("utility.clean").base64
+local runner = require("test.runner")
+
+
+-- Where the API's scheme signs, each client is pinned to one placing a key.
+local function keyed(opts)
+  return runner.keyed(opts) or opts
+end
+
+
+-- The header the credential travels in: the DEFAULT client's auth.name,
+-- lower-cased as prepare_auth sends it. Read from a default client because
+-- a test that clears `auth` leaves no name to read.
+local CREDHEADER = (function()
+  local auth = sdk.test(nil, keyed()):options_map().auth
+  local name = type(auth) == "table" and auth.name or nil
+  if type(name) == "string" and name ~= "" then
+    return string.lower(name)
+  end
+  return "authorization"
+end)()
+
+
+-- The form prepare_auth writes, from the DEFAULT client's auth: under Basic
+-- the token is the key half of the encoded pair, and a prefix is
+-- space-joined.
+local CREDFORM = (function()
+  local auth = sdk.test(nil, keyed()):options_map().auth
+  auth = type(auth) == "table" and auth or {}
+  local prefix = type(auth.prefix) == "string" and auth.prefix or ""
+  return { prefix = prefix, basic = auth.basic == true }
+end)()
+
+
+-- ---------------------------------------------------------------------
+-- The recording transport: system.fetch for a LIVE client, scripting one
+-- status per API call (the last repeating) and a token endpoint for the
+-- exchange tests.
+
+local function make_wire(script)
+  script = script or {}
+  local w = {
+    calls = {},
+    apistatus = script.apistatus or { 200 },
+    tokens = script.tokens or { "ACCESS01", "ACCESS02", "ACCESS03" },
+    tokenpath = "auth/token",
+    respfield = script.respfield or "access_token",
+    tokenfail = script.tokenfail,
+    expires = script.expires,
+    issued = 0,
+    apicalls = 0,
+  }
+
+  local function is_token(url)
+    local suffix = "/" .. w.tokenpath
+    return url:sub(-#suffix) == suffix
+  end
+
+  w.fetch = function(url, fetchdef)
+    local headers = type(fetchdef) == "table" and fetchdef.headers or {}
+    local auth = headers[CREDHEADER]
+    local values = {}
+    for _, v in pairs(headers) do values[#values + 1] = tostring(v) end
+    w.calls[#w.calls + 1] = {
+      url = url, auth = auth, has = auth ~= nil, values = table.concat(values, "\n"),
+      body = fetchdef.body, method = fetchdef.method, redirect = fetchdef.redirect,
+      ctype = headers["content-type"], authz = headers["authorization"],
+    }
+
+    if is_token(url) then
+      local token = w.tokens[math.min(w.issued + 1, #w.tokens)]
+      w.issued = w.issued + 1
+      if w.tokenfail ~= nil and w.issued >= w.tokenfail then
+        return { status = 500, statusText = "ERR", headers = {}, json = function() return {} end }, nil
+      end
+      local payload = { [w.respfield] = token, expires_in = w.expires }
+      return {
+        status = 200, statusText = "OK", headers = {},
+        json = function() return payload end,
+      }, nil
+    end
+
+    local status = w.apistatus[math.min(w.apicalls + 1, #w.apistatus)]
+    w.apicalls = w.apicalls + 1
+    local payload = { ok = status < 400 }
+    return {
+      status = status, statusText = "X", headers = {},
+      json = function() return payload end,
+    }, nil
+  end
+
+  -- The recorded calls that did NOT go to the token endpoint.
+  function w.api()
+    local out = {}
+    for _, c in ipairs(w.calls) do
+      if not is_token(c.url) then out[#out + 1] = c end
+    end
+    return out
+  end
+
+  function w.token()
+    local out = {}
+    for _, c in ipairs(w.calls) do
+      if is_token(c.url) then out[#out + 1] = c end
+    end
+    return out
+  end
+
+  return w
+end
+
+
+-- ---------------------------------------------------------------------
+-- Support.
+
+-- The header value prepare_auth writes for a token.
+local function credential(token, secret)
+  local value = token
+  if CREDFORM.basic then
+    value = base64(token .. ":" .. (secret or ""))
+  end
+  if CREDFORM.prefix == "" then
+    return value
+  end
+  return CREDFORM.prefix .. " " .. value
+end
+
+
+local function assert_credential(header, token, secret)
+  assert.are.equal(credential(token, secret), header,
+    "expected the " .. CREDHEADER .. " header to carry " .. token)
+end
+
+
+local function secrets_feature_of(client)
+  for _, f in ipairs(client.features) do
+    if f.name == "secrets" then return f end
+  end
+  return nil
+end
+
+
+-- A live provider, as a caller would hand one in: a table with a callable
+-- `lookup` (sekreto's duck-typed shape) and a `describe`.
+local function custom_provider(lookup, label)
+  return {
+    lookup = lookup,
+    describe = function() return label or "custom" end,
+  }
+end
+
+local function working_provider(value)
+  return custom_provider(function(_name) return value end, "working")
+end
+
+local function broken_provider(message)
+  return custom_provider(function(_name)
+    error(sekreto.SekretoError(message), 0)
+  end, "broken")
+end
+
+
+-- A LIVE client carrying the secrets feature via the `extend` seam, wired
+-- to the recording transport. The feature is adopted via `extend` ONLY
+-- when the generated config did not already install it - when this SDK
+-- was generated with `secrets` model-active, the ordinary factory path
+-- builds the instance, and adding a second via extend would DOUBLE the
+-- feature: two transport wraps, two resolutions, and a token purchase the
+-- assertions cannot account for.
+local function secrets_client(w, sdkopts)
+  local function build(extend)
+    local opts = {
+      base = "http://secrets.test/api",
+      system = w and { fetch = w.fetch } or nil,
+    }
+    for k, v in pairs(sdkopts or {}) do opts[k] = v end
+    if extend then
+      opts.extend = { SecretsFeature.new() }
+    end
+    return sdk.new(keyed(opts))
+  end
+
+  local client = build(false)
+  if secrets_feature_of(client) == nil then
+    client = build(true)
+  end
+  return client
+end
+
+
+-- Feature options with a chain: the given providers, or a memory store
+-- holding `value` under the default secret name.
+local function chain(providers, extra)
+  local fopts = { active = true, providers = providers }
+  for k, v in pairs(extra or {}) do fopts[k] = v end
+  return { secrets = fopts }
+end
+
+local function memory(value, name)
+  return { kind = "memory", name = name, values = { APIKEY = value } }
+end
+
+
+-- The entity accessors this SDK generated, found from the client's own
+-- config: this file is a TEMPLATE and no project's entity names are known
+-- here. Accessors are PascalCase methods on the SDK class, which is the
+-- client's metatable: its __index is a function that hides the options.
+local function entity_accessors(client)
+  local class = getmetatable(client)
+  local out = {}
+  for name, _ in pairs(client:options_map().entity or {}) do
+    local flat = name:gsub("_", ""):lower()
+    for k, v in pairs(class) do
+      if type(v) == "function" and k:match("^%u") and k:lower() == flat then
+        out[#out + 1] = k
+      end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+
+-- Perform real entity operations - which is what runs the request
+-- pipeline - until `stop` reports the observable state a test is waiting
+-- for. Each op's own outcome is irrelevant (no seeded data, a scripted
+-- response); an op the API does not define fails BEFORE the transport,
+-- which is why several may need driving. Returns the last (res, err).
+local function drive_entity_op_until(client, what, stop)
+  local last_res, last_err = nil, nil
+  for _, accessor in ipairs(entity_accessors(client)) do
+    local ent = client[accessor](client)
+    for _, opname in ipairs({ "list", "load" }) do
+      if type(ent[opname]) == "function" then
+        last_res, last_err = ent[opname](ent, { id = "id01" })
+        if stop(last_res, last_err) then return last_res, last_err end
+      end
+    end
+  end
+  error("no entity operation " .. what .. " - nothing to assert on", 0)
+end
+
+-- Drive ops until one request reached the recorder.
+local function drive_entity_op(client, w)
+  local before = #w.api()
+  return drive_entity_op_until(client, "reached the transport",
+    function() return before < #w.api() end)
+end
+
+-- Drive ops until the chain was consulted, and hand back the op's error.
+local function drive_refusal(client, asked)
+  local _, err = drive_entity_op_until(client, "consulted the chain", asked)
+  return err
+end
+
+
+-- ---------------------------------------------------------------------
+
+describe("secrets", function()
+
+  -- Read from the config, never from a probe: an SDK whose config declares no
+  -- auth places no credential, and these tests assert on the one it places.
+  if nil == (require("config_shared")().options or {}).auth then
+    pending("this SDK's config declares no auth, so it places no credential")
+    return
+  end
+  if nil == runner.keyed() then
+    pending(runner.UNKEYED)
+    return
+  end
+
+  -- The feature-inactive baseline: bit-identical behaviour.
+  describe("inactive", function()
+
+    it("apikey option behaves exactly as before", function()
+      local client = sdk.test(nil, keyed({ apikey = "OPTKEY01" }))
+      local fetchdef, err = client:prepare({ path = "/" })
+      assert.is_nil(err)
+      assert_credential(fetchdef.headers[CREDHEADER], "OPTKEY01")
+      assert.is_nil(secrets_feature_of(client),
+        "no model activation, no extend: the feature must not be installed")
+    end)
+
+    it("no apikey means no credential header", function()
+      local client = sdk.test(nil, keyed())
+      local fetchdef, err = client:prepare({ path = "/" })
+      assert.is_nil(err)
+      assert.is_nil(fetchdef.headers[CREDHEADER])
+    end)
+
+    it("an inactive feature wraps nothing and resolves nothing", function()
+      local w = make_wire()
+      local client = sdk.new({
+        auth = false,
+        base = "http://secrets.test/api",
+        system = { fetch = w.fetch },
+        feature = { secrets = { active = false, providers = { memory("CHAIN00") } } },
+        extend = { SecretsFeature.new() },
+      })
+      client:direct({ path = "/probe" })
+      assert.are.equal(1, #w.api())
+      assert.is_false(w.api()[1].has, "an inactive feature must not resolve a credential")
+    end)
+  end)
+
+
+  -- Active: the provider chain, driven through real entity operations.
+  describe("chain", function()
+
+    it("apikey option still wins over the chain", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        apikey = "OPTKEY01",
+        feature = chain({ memory("CHAIN01") }),
+      })
+
+      drive_entity_op(client, w)
+      assert_credential(w.api()[1].auth, "OPTKEY01")
+
+      -- The explicit option is a real store, not a special case: a
+      -- directed read names it like any other.
+      local sf = secrets_feature_of(client)
+      assert.is_not_nil(sf, "the extend seam did not install the feature")
+      assert.are.equal("OPTKEY01", sf:sekreto():getfrom("options", "apikey"))
+    end)
+
+    it("an omitted apikey defers to the chain at the transport seam", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("CHAIN02") }) })
+
+      -- Before any op, nothing has been resolved.
+      assert.is_nil(secrets_feature_of(client):credential())
+
+      drive_entity_op(client, w)
+
+      -- Resolution happens AT THE TRANSPORT - the one seam every wire
+      -- path crosses - so the credential is on the wire, not merely
+      -- resolved. The feature holds it; the options map is never written.
+      assert_credential(w.api()[1].auth, "CHAIN02")
+      assert.are.equal("CHAIN02", secrets_feature_of(client):credential())
+      assert.are.equal("", client:options_map().apikey,
+        "the options map must stay unwritten")
+    end)
+
+    it("a resolved key is placed as prepare_auth places it, the secret kept", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        secret = "PASS01",
+        feature = chain({ memory("CHAIN05") }),
+      })
+
+      drive_entity_op(client, w)
+      assert_credential(w.api()[1].auth, "CHAIN05", "PASS01")
+    end)
+
+    it("custom provider objects are accepted verbatim", function()
+      local asked = {}
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(name)
+            asked[#asked + 1] = name
+            return "CUSTOM01"
+          end),
+        }),
+      })
+
+      drive_entity_op(client, w)
+      assert_credential(w.api()[1].auth, "CUSTOM01")
+      assert.are.equal("apikey", asked[1])
+    end)
+
+    it("a miss everywhere leaves the header off", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({ { kind = "memory", values = {} } }),
+      })
+
+      drive_entity_op(client, w)
+      assert.is_false(w.api()[1].has,
+        "a chain MISS must fall through to an unauthenticated request, got " ..
+        tostring(w.api()[1].auth))
+    end)
+
+    it("a miss falls through to the next provider", function()
+      local asked = false
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name) asked = true; return nil end, "empty"),
+          memory("CHAIN04"),
+        }),
+      })
+
+      drive_entity_op(client, w)
+      assert.is_true(asked, "the first provider was never consulted")
+      assert_credential(w.api()[1].auth, "CHAIN04")
+    end)
+
+    it("a provider ERROR fails the op and nothing reaches the wire", function()
+      local asked = false
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name)
+            asked = true
+            error(sekreto.SekretoError("sekreto: vault unreachable"), 0)
+          end, "broken"),
+        }),
+      })
+
+      local err = drive_refusal(client, function() return asked end)
+
+      -- The entity pipeline turns the refusal into the SDK error carrying
+      -- the provider's OWN message - never a silent unauthenticated send.
+      assert.is_table(err, "the entity path did not surface the refusal")
+      assert.is_truthy(tostring(err):find("sekreto: vault unreachable", 1, true),
+        "the refusal must carry the provider's own message, got: " .. tostring(err))
+      assert.are.equal(0, #w.api(),
+        "a broken vault must never yield a request: " .. #w.api() .. " calls went out")
+
+      -- CONTROL: the same construction with a working provider reaches
+      -- the same transport exactly once, so the zero above is REFUSED,
+      -- not UNWIRED.
+      local control = make_wire()
+      local ok_client = secrets_client(control, { feature = chain({ working_provider("CTRL01") }) })
+      drive_entity_op(ok_client, control)
+      assert.are.equal(1, #control.api(), "the control operation did not reach system.fetch exactly once")
+      assert_credential(control.api()[1].auth, "CTRL01")
+    end)
+
+    it("an error fails the op even though a later provider has the secret", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          broken_provider("sekreto: vault unreachable"),
+          memory("CHAIN05"),
+        }),
+      })
+
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok, "an ERROR must not fall through to the next provider")
+      assert.is_truthy(tostring(res.err):find("sekreto: vault unreachable", 1, true),
+        "expected the provider's own message, got: " .. tostring(res.err))
+      assert.are.equal(0, #w.api())
+    end)
+
+    it("a broken store does not poison the client after it recovers", function()
+      local broken = true
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name)
+            if broken then error(sekreto.SekretoError("sekreto: vault unreachable"), 0) end
+            return "RECOVERED01"
+          end, "flaky"),
+        }),
+      })
+
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.are.equal(0, #w.api())
+
+      broken = false
+      res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok, "the recovered chain must serve the next request: " .. tostring(res.err))
+      assert.are.equal(1, #w.api())
+      assert_credential(w.api()[1].auth, "RECOVERED01")
+    end)
+
+    it("the file built-in reads a mounted secret directory", function()
+      local dir = os.tmpname()
+      os.remove(dir)
+      local made = os.execute("mkdir -p '" .. dir .. "'")
+      assert.is_true(made == true or made == 0, "could not make " .. dir)
+      local fh = assert(io.open(dir .. "/APIKEY", "wb"))
+      fh:write("FILEKEY01\n")
+      fh:close()
+
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ { kind = "file", dir = dir } }) })
+      drive_entity_op(client, w)
+      assert_credential(w.api()[1].auth, "FILEKEY01")
+
+      os.remove(dir .. "/APIKEY")
+      os.remove(dir)
+    end)
+  end)
+
+
+  -- The raw paths run no feature hooks at all; resolution at the transport
+  -- is what gives them the same credential - and the same refusal.
+  describe("raw paths", function()
+
+    it("direct() carries the chain-resolved credential", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("RAWKEY01") }) })
+      local res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok)
+      assert.are.equal(1, #w.api())
+      assert_credential(w.api()[1].auth, "RAWKEY01")
+    end)
+
+    it("graphql() carries the chain-resolved credential", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("RAWKEY02") }) })
+      local res = client:graphql("{ thing }", {})
+      assert.is_true(res.ok, tostring(res.err))
+      assert.are.equal(1, #w.api())
+      assert_credential(w.api()[1].auth, "RAWKEY02")
+      assert.are.equal("POST", w.api()[1].method)
+    end)
+
+    it("direct() is refused on a provider error, with the provider's message", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({ broken_provider("sekreto: vault unreachable") }),
+      })
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.is_truthy(tostring(res.err):find("sekreto: vault unreachable", 1, true),
+        "got: " .. tostring(res.err))
+      assert.are.equal(0, #w.api())
+
+      -- CONTROL, through the same raw path.
+      local control = make_wire()
+      local ok_client = secrets_client(control, { feature = chain({ working_provider("RAWCTRL01") }) })
+      local ok_res = ok_client:direct({ path = "/probe" })
+      assert.is_true(ok_res.ok)
+      assert.are.equal(1, #control.api())
+      assert_credential(control.api()[1].auth, "RAWCTRL01")
+    end)
+
+    it("graphql() is refused on a provider error, with the provider's message", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({ broken_provider("sekreto: vault unreachable") }),
+      })
+      local res = client:graphql("{ thing }", {})
+      assert.is_false(res.ok)
+      assert.is_truthy(tostring(res.err):find("sekreto: vault unreachable", 1, true),
+        "got: " .. tostring(res.err))
+      assert.are.equal(0, #w.api())
+
+      local control = make_wire()
+      local ok_client = secrets_client(control, { feature = chain({ working_provider("RAWCTRL02") }) })
+      local ok_res = ok_client:graphql("{ thing }", {})
+      assert.is_true(ok_res.ok)
+      assert.are.equal(1, #control.api())
+      assert_credential(control.api()[1].auth, "RAWCTRL02")
+    end)
+  end)
+
+
+  -- Construction failure is a refusal, never a shortened chain.
+  describe("init failure gate", function()
+
+    local NOTAPROVIDER = "not a provider or a provider spec"
+
+    local function refused_with(providers, fragment)
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain(providers) })
+
+      local sf = secrets_feature_of(client)
+      assert.is_not_nil(sf:init_error(), "construction must record the failure")
+
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok, "a client whose chain could not be built must refuse")
+      assert.is_truthy(tostring(res.err):find(fragment, 1, true),
+        "expected sekreto's own message (" .. fragment .. "), got: " .. tostring(res.err))
+      assert.are.equal(0, #w.api(), "nothing may reach the wire")
+
+      -- An op whose route the call cannot fill fails before the chain is
+      -- consulted, so drive until one refuses with sekreto's message.
+      local err = drive_refusal(client, function(_, e)
+        return nil ~= e and nil ~= tostring(e):find(fragment, 1, true)
+      end)
+      assert.is_table(err, "the entity path must refuse too")
+      assert.is_truthy(tostring(err):find(fragment, 1, true), "got: " .. tostring(err))
+      assert.are.equal(0, #w.api())
+    end
+
+    it("a bare kind name in providers is refused, not dropped", function()
+      -- CONTROL FIRST, so the zero below is known to be observable.
+      local control = make_wire()
+      local ok_client = secrets_client(control, { feature = chain({ working_provider("INITKEY01") }) })
+      drive_entity_op(ok_client, control)
+      assert.are.equal(1, #control.api())
+      assert_credential(control.api()[1].auth, "INITKEY01")
+
+      refused_with({ "hashicorp" }, NOTAPROVIDER)
+    end)
+
+    it("a number in providers is refused, not dropped", function()
+      refused_with({ 42 }, NOTAPROVIDER)
+    end)
+
+    it("a nil hole in providers does not shorten the chain", function()
+      -- `{ spec, nil, spec }` ends ipairs after the first entry: the second
+      -- store would silently vanish. The feature walks to the highest key.
+      local providers = { memory("HOLE01") }
+      providers[3] = memory("HOLE03")
+      refused_with(providers, NOTAPROVIDER)
+    end)
+
+    it("a kind this SDK was not generated with is refused with sekreto's message", function()
+      -- `nosuchkind` is not built in and no plugin group provides it.
+      refused_with({ { kind = "nosuchkind" } }, "unknown provider kind: nosuchkind")
+    end)
+
+    it("an invalid secret name is refused, not skipped", function()
+      local w = make_wire()
+      local client = secrets_client(w, {
+        apikey = "OPTKEY01",
+        feature = chain({ memory("X") }, { name = "not a name" }),
+      })
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.is_truthy(tostring(res.err):find("sekreto: invalid name", 1, true),
+        "got: " .. tostring(res.err))
+      assert.are.equal(0, #w.api())
+    end)
+  end)
+
+
+  -- What lua ships of the plugin tier depends on the groups the model
+  -- activated. Either way the boundary is asserted, and either way with
+  -- sekreto's own message.
+  describe("plugin kinds", function()
+
+    local has_hashicorp = pcall(require, "feature.secrets.sekreto.plugins.hashicorp")
+
+    if has_hashicorp then
+      it("the vault group's kinds are in this SDK's provider vocabulary", function()
+        local w = make_wire()
+        local client = secrets_client(w, { feature = chain({ memory("K") }) })
+        local sek = secrets_feature_of(client):sekreto()
+        assert.is_true(sek.catalog:has("hashicorp"))
+        assert.is_true(sek.catalog:has("boru"))
+      end)
+
+      it("the transport helper is built where net.lua looks for it", function()
+        local net = require("feature.secrets.sekreto.plugins.net")
+        local fh = io.open(net.HELPER, "rb")
+        assert.is_not_nil(fh, "make build did not produce " .. net.HELPER)
+        fh:close()
+      end)
+
+      it("a hashicorp provider reaches the helper and an unreachable vault is an ERROR", function()
+        -- Port 9 (discard) is closed on any sane host: the helper answers
+        -- "connection refused", httpjson raises sekreto's `cannot reach`,
+        -- and the request is refused with zero calls. A helper that was
+        -- never built answers "did not answer" instead - a different
+        -- message, so the assertion tells the two apart.
+        local w = make_wire()
+        local client = secrets_client(w, {
+          feature = chain({
+            { kind = "hashicorp", addr = "http://127.0.0.1:9", token = "t0" },
+          }),
+        })
+        local res = client:direct({ path = "/probe" })
+        assert.is_false(res.ok)
+        local msg = tostring(res.err)
+        assert.is_truthy(msg:find("sekreto: cannot reach ", 1, true)
+          and msg:find("127.0.0.1:9", 1, true)
+          and msg:find("connection refused", 1, true),
+          "expected the transport failure from the helper, got: " .. msg)
+        assert.is_falsy(msg:find("did not answer", 1, true),
+          "the helper was not run: " .. msg)
+        assert.are.equal(0, #w.api())
+      end)
+    else
+      it("a plugin kind that was not generated is refused with sekreto's message", function()
+        local w = make_wire()
+        local client = secrets_client(w, {
+          feature = chain({
+            { kind = "hashicorp", addr = "http://127.0.0.1:9", token = "t0" },
+          }),
+        })
+        local res = client:direct({ path = "/probe" })
+        assert.is_false(res.ok)
+        assert.is_truthy(tostring(res.err):find(
+          "hashicorp is a sekreto plugin, not built in", 1, true),
+          "got: " .. tostring(res.err))
+        assert.are.equal(0, #w.api())
+      end)
+    end
+  end)
+
+
+  -- The one auth suppression lua can express.
+  describe("auth suppression", function()
+
+    it("clearing options.auth suppresses the chain credential on the entity path", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("LEAK01") }) })
+      client.options.auth = nil
+
+      drive_entity_op(client, w)
+      assert.is_false(w.api()[1].has,
+        "suppressed auth must send no credential, got " .. tostring(w.api()[1].auth))
+    end)
+
+    it("clearing options.auth suppresses the chain credential on direct()", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("LEAK02") }) })
+      client.options.auth = nil
+
+      local res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok)
+      assert.is_false(w.api()[1].has, "got " .. tostring(w.api()[1].auth))
+    end)
+
+    it("an options-level auth = nil is NOT expressible: validate fills the default", function()
+      -- Pinned so the limitation is a recorded fact rather than a surprise:
+      -- `{ auth = nil }` is the same table as `{}`, and make_options then
+      -- supplies the optspec default. The post-construction clear above is
+      -- the suppression this target has.
+      local client = sdk.test(nil, { apikey = "OPTKEY01", auth = nil })
+      assert.is_table(client:options_map().auth)
+    end)
+  end)
+
+
+  describe("cache", function()
+
+    it("caches the resolved credential by default", function()
+      local asked = 0
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name) asked = asked + 1; return "V" .. asked end),
+        }),
+      })
+      client:direct({ path = "/a" })
+      client:direct({ path = "/b" })
+      assert.are.equal(2, #w.api())
+      assert.are.equal(1, asked, "the chain must be asked once while caching")
+      assert_credential(w.api()[2].auth, "V1")
+    end)
+
+    it("cache = false asks the chain once per request", function()
+      local asked = 0
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name) asked = asked + 1; return "V" .. asked end),
+        }, { cache = false }),
+      })
+      client:direct({ path = "/a" })
+      client:direct({ path = "/b" })
+      assert.are.equal(2, asked)
+      assert_credential(w.api()[1].auth, "V1")
+      assert_credential(w.api()[2].auth, "V2")
+    end)
+
+    it("an uncached miss after a hit RETRACTS the credential", function()
+      local value = "REVOCABLE01"
+      local w = make_wire()
+      local client = secrets_client(w, {
+        feature = chain({
+          custom_provider(function(_name) return value end),
+        }, { cache = false }),
+      })
+      client:direct({ path = "/a" })
+      assert_credential(w.api()[1].auth, "REVOCABLE01")
+
+      value = nil
+      client:direct({ path = "/b" })
+      assert.is_false(w.api()[2].has,
+        "after the chain reports a miss the retracted credential must not go out; the wire saw " ..
+        tostring(w.api()[2].auth))
+    end)
+  end)
+
+
+  describe("sekreto accessor", function()
+
+    it("is the live instance", function()
+      local w = make_wire()
+      local client = secrets_client(w, { feature = chain({ memory("LIVEKEY0001") }) })
+      local sf = secrets_feature_of(client)
+      assert.are.equal(sf:sekreto(), sf:sekreto())
+      assert.are.equal("LIVEKEY0001", sf:sekreto():get("apikey"))
+      local redacted = sf:sekreto():redact("token LIVEKEY0001 here")
+      assert.is_truthy(redacted:find("[redacted]", 1, true),
+        "redact did not cover a resolved value: " .. redacted)
+    end)
+  end)
+
+
+  describe("exchange", function()
+
+    local function exchange_client(w, extra, sdkextra)
+      local fopts = {
+        providers = { { kind = "memory", values = { REFRESH_TOKEN = "REFRESH01" } } },
+        name = "refresh_token",
+        exchange = { active = true, path = "auth/token" },
+      }
+      for k, v in pairs(extra or {}) do fopts[k] = v end
+      local sdkopts = { feature = { secrets = fopts } }
+      for k, v in pairs(sdkextra or {}) do sdkopts[k] = v end
+      -- `active` is set here so an `exchange` override above can replace
+      -- the whole block without dropping it.
+      sdkopts.feature.secrets.active = true
+      return secrets_client(w, sdkopts)
+    end
+
+    it("buys an access token with the resolved refresh token", function()
+      local w = make_wire()
+      local client = exchange_client(w)
+      local res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok, tostring(res.err))
+
+      assert.are.equal(1, #w.token(), "expected one token purchase")
+      local t = w.token()[1]
+      assert.are.equal("POST", t.method)
+      assert.are.equal("manual", t.redirect, "the exchange must follow no redirect")
+      assert.is_truthy(t.body:find('"refresh_token":"REFRESH01"', 1, true),
+        "the refresh token must be sent as JSON: " .. tostring(t.body))
+      assert_credential(w.api()[1].auth, "ACCESS01")
+    end)
+
+    it("a spent token is repurchased and the request retried once", function()
+      local w = make_wire({ apistatus = { 401, 200 } })
+      local client = exchange_client(w)
+      local res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok, tostring(res.err))
+
+      assert.are.equal(2, #w.api(), "expected the refused request and one retry")
+      assert_credential(w.api()[1].auth, "ACCESS01")
+      assert_credential(w.api()[2].auth, "ACCESS02")
+      assert.are.equal(2, #w.token())
+    end)
+
+    it("a token bought on a refusal is placed as prepare_auth places it", function()
+      local w = make_wire({ apistatus = { 401, 200 } })
+      local client = exchange_client(w, nil, { secret = "PASS01" })
+      local res = client:direct({ path = "/probe" })
+      assert.is_true(res.ok, tostring(res.err))
+
+      assert.are.equal(2, #w.api(), "expected the refused request and one retry")
+      assert_credential(w.api()[1].auth, "ACCESS01", "PASS01")
+      assert_credential(w.api()[2].auth, "ACCESS02", "PASS01")
+    end)
+
+    -- Whichever scheme the client chose, and whatever it says of Basic, the
+    -- re-placed token is what prepare_auth places with it as the credential.
+    it("a token bought on a refusal is re-placed as prepare_auth places it for the same options",
+      function()
+      for _, basic in ipairs({ false, true }) do
+        local function auth() return basic and { basic = true } or {} end
+        local w = make_wire({ apistatus = { 401, 200 } })
+        local res = exchange_client(w, nil, { secret = "PASS01", auth = auth() }):direct({ path = "/probe" })
+        assert.is_true(res.ok, tostring(res.err))
+
+        local probe = sdk.test(nil, keyed({ secret = "PASS01", auth = auth(), apikey = "ACCESS02" }))
+        local fetchdef, err = probe:prepare({ path = "/" })
+        assert.is_nil(err)
+        assert.are.equal(2, #w.api(), "expected the refused request and one retry")
+        assert.are.equal(fetchdef.headers[CREDHEADER], w.api()[2].auth,
+          "auth basic=" .. tostring(basic) .. ": the re-placed token differs from prepare_auth's")
+      end
+    end)
+
+    it("a token past its expires_in is renewed before it is sent, and one in its life is not",
+      function()
+      local w = make_wire({ expires = 3600 })
+      local client = exchange_client(w)
+      client:direct({ path = "/one" })
+      client:direct({ path = "/two" })
+      assert.are.equal(1, #w.token(), "a token still in its life was rebought")
+
+      w = make_wire({ expires = 1 })
+      client = exchange_client(w)
+      client:direct({ path = "/one" })
+      local before = #w.token()
+      local ok, socket = pcall(require, "socket")
+      if ok and type(socket.sleep) == "function" then
+        socket.sleep(1.1)
+      else
+        local target = os.clock() + 1.1
+        while os.clock() < target do end
+      end
+      client:direct({ path = "/two" })
+      local renewed = #w.token() - before
+      assert.is_true(renewed > 0, "an expired token went out instead of a new one")
+      for _, t in ipairs(w.token()) do
+        assert.is_truthy(t.body:find('"refresh_token":"REFRESH01"', 1, true), tostring(t.body))
+      end
+      assert.are.equal(2, #w.api(), "the renewal waited for a refusal")
+      assert_credential(w.api()[2].auth, "ACCESS0" .. #w.token())
+      print("\nsecrets: refresh grant renewed " .. renewed .. " token(s) on expiry")
+    end)
+
+    it("exchange.url is the token endpoint and path is not read, and construction refuses a url that is not absolute http(s)",
+      function()
+      local url = "https://auth.example.com/auth/token"
+      local w = make_wire()
+      local client = exchange_client(w, { exchange = { active = true, url = url, path = "not/here" } })
+      local res = client:direct({ path = "/thing" })
+      assert.is_true(res.ok, tostring(res.err))
+
+      assert.are.equal(1, #w.token())
+      assert.are.equal(url, w.token()[1].url)
+      assert.are.equal(1, #w.api())
+      assert.are.equal(1, w.api()[1].url:find("http://secrets.test/api/", 1, true), w.api()[1].url)
+      assert_credential(w.api()[1].auth, "ACCESS01")
+
+      local refused = 0
+      for _, bad in ipairs({ "auth/token", "/auth/token", "ftp://auth.example.com/token", "https://",
+        "auth.example.com/token", "http://?x" }) do
+        local ok, err = pcall(exchange_client, make_wire(), { exchange = { active = true, url = bad } })
+        local message = ok and "" or tostring(err)
+        assert.is_truthy(message:find("feature.secrets", 1, true) and message:find("url:" .. bad, 1, true),
+          "exchange.url " .. bad .. " was not refused at construction: " .. message)
+        refused = refused + 1
+      end
+
+      print("\nsecrets: exchange.url bought " .. #w.token() ..
+        " token(s) at its endpoint, and construction refused " .. refused .. " url(s)")
+    end)
+
+    it("a second refusal surfaces rather than spinning", function()
+      local w = make_wire({ apistatus = { 401 } })
+      local client = exchange_client(w)
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.are.equal(401, res.status)
+      assert.are.equal(2, #w.api(), "retries = 1 means exactly one retry")
+    end)
+
+    it("retries = 0 never repurchases", function()
+      local w = make_wire({ apistatus = { 401 } })
+      local client = exchange_client(w, { exchange = { active = true, retries = 0 } })
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.are.equal(1, #w.api())
+      assert.are.equal(1, #w.token(), "the initial purchase only")
+    end)
+
+    it("exchange.refresh seats first, as the explicit credential", function()
+      local w = make_wire()
+      local client = exchange_client(w, { exchange = { active = true, refresh = "EXPLICIT01" } })
+      client:direct({ path = "/probe" })
+      assert.is_truthy(w.token()[1].body:find('"refresh_token":"EXPLICIT01"', 1, true),
+        tostring(w.token()[1].body))
+    end)
+
+    it("a held apikey is spent before anything is bought", function()
+      local w = make_wire()
+      local client = exchange_client(w, nil, { apikey = "HELD01" })
+      client:direct({ path = "/probe" })
+      assert.are.equal(0, #w.token(), "a held access token must be spent first")
+      assert_credential(w.api()[1].auth, "HELD01")
+    end)
+
+    it("no refresh token anywhere is a refusal with the feature's message", function()
+      local w = make_wire()
+      local client = exchange_client(w, {
+        providers = { { kind = "memory", values = {} } },
+      })
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.is_truthy(tostring(res.err):find("secrets: no refresh token", 1, true),
+        tostring(res.err))
+      assert.are.equal(0, #w.api())
+    end)
+
+    -- The API and another origin, served by a second interpreter (Lua has no
+    -- threads), which prints each request it gets until it is told to stop.
+    local origins_server = [[
+      local socket = require("socket")
+      local api = assert(socket.bind("127.0.0.1", 0))
+      local other = assert(socket.bind("127.0.0.1", 0))
+      if LOCATION == "OTHER" then
+        LOCATION = "http://127.0.0.1:" .. select(2, other:getsockname()) .. "/api/auth/token"
+      elseif LOCATION == "ORIGIN" then
+        LOCATION = "http://127.0.0.1:" .. select(2, api:getsockname()) .. "/api/moved/token"
+      end
+      io.stdout:write(select(2, api:getsockname()), "\t", LOCATION, "\n")
+      io.stdout:flush()
+      while true do
+        local srv = socket.select({ api, other }, nil, 20)[1]
+        if not srv then break end
+        local sock = srv:accept()
+        sock:settimeout(20)
+        local method, path = string.match(sock:receive("*l") or "", "^(%S+) (%S+)")
+        if path == "/stop" then break end
+        local length = 0
+        while true do
+          local name, value = string.match(sock:receive("*l") or "", "^([^:]+):%s*(.*)$")
+          if not name then break end
+          if string.lower(name) == "content-length" then length = tonumber(value) or 0 end
+        end
+        local body = length > 0 and (sock:receive(length) or "") or ""
+        local where = srv == api and "origin" or "other"
+        io.stdout:write(where, "\t", method or "", "\t", path or "", "\t", body, "\n")
+        io.stdout:flush()
+        local status, moved, answer = 200, "", '{"access_token":"ELSEWHERE01"}'
+        if where == "origin" and path == "/api/auth/token" then
+          status, moved, answer = STATUS, "Location: " .. LOCATION .. "\r\n", ""
+        elseif where == "origin" then
+          answer = '{"access_token":"MOVED01"}'
+        end
+        sock:send("HTTP/1.1 " .. status .. " X\r\n" .. moved .. "Content-Type: application/json\r\n" ..
+          "Content-Length: " .. #answer .. "\r\nConnection: close\r\n\r\n" .. answer)
+        sock:close()
+      end
+    ]]
+
+    -- One exchange against the two listeners, the origin answering it with
+    -- `status` and `location`: the result, the base, the location as served
+    -- and every request the listeners got.
+    local function against_origins(status, location, xextra)
+      local first = 0
+      while arg and arg[first - 1] ~= nil do first = first - 1 end
+      local lua = arg and first < 0 and arg[first] or "lua"
+
+      local script = os.tmpname()
+      local f = assert(io.open(script, "w"))
+      f:write(string.format("package.path = %q\npackage.cpath = %q\nSTATUS = %d\nLOCATION = %q\n",
+        package.path, package.cpath, status, location), origins_server)
+      f:close()
+      local child = assert(io.popen(string.format("%q %q", lua, script)))
+      local port, served = string.match(assert(child:read("*l")), "^(%d+)\t(.*)$")
+      local base = "http://127.0.0.1:" .. port .. "/api"
+
+      local exchange = { active = true, refresh = "REFRESH01" }
+      for k, v in pairs(xextra or {}) do exchange[k] = v end
+      local client = secrets_client(nil, {
+        base = base,
+        feature = { secrets = { active = true, name = "refresh_token", exchange = exchange } },
+      })
+      local res = client:direct({ path = "/thing" })
+
+      local stop = require("socket").connect("127.0.0.1", tonumber(port))
+      if stop then
+        stop:send("GET /stop HTTP/1.0\r\n\r\n")
+        stop:close()
+      end
+      local seen = {}
+      for line in child:lines() do
+        local where, method, path, body = string.match(line, "^(%S+)\t(%S*)\t(%S*)\t(.*)$")
+        seen[#seen + 1] = { where = where, method = method, path = path, body = body }
+      end
+      child:close()
+      os.remove(script)
+      return res, base, served, seen
+    end
+
+    -- Real listeners and the feature's own transport: a stub follows nothing.
+    local has_socket = pcall(require, "socket.http")
+    ;(has_socket and it or pending)("a redirect answering the exchange is a failure, and nothing follows it",
+      function()
+      local refused, leaked, failures = 0, 0, {}
+      for _, case in ipairs({ { 307, "OTHER" }, { 308, "OTHER" }, { 302, "OTHER" },
+        { 307, "/api/moved/token" } }) do
+        local res, base, location, seen = against_origins(case[1], case[2])
+        local followed = {}
+        for _, r in ipairs(seen) do
+          if r.where == "other" or r.path ~= "/api/auth/token" then
+            followed[#followed + 1] = r.where .. " " .. r.method .. " " .. r.path .. " " .. r.body
+          end
+        end
+
+        local label = case[1] .. " to " .. location
+        local message = tostring(res and res.err)
+        local want = "token exchange failed: " .. case[1] .. " from " .. base .. "/auth/token"
+        if message:find(want, 1, true) then
+          refused = refused + 1
+        else
+          failures[#failures + 1] = label .. ": not a failed exchange: " .. message
+        end
+        leaked = leaked + #followed
+        if #followed > 0 then
+          failures[#failures + 1] = label .. ": followed by " .. table.concat(followed, "; ")
+        end
+      end
+
+      print("\nsecrets: exchange refused " .. refused .. " redirect(s), " .. leaked .. " followed")
+
+      assert.are.same({}, failures)
+      assert.are.equal(4, refused)
+    end)
+
+    ;(has_socket and it or pending)(
+      "with the option, a redirect on the exchange's own origin is followed, and no other",
+      function()
+      local sent = ' {"refresh_token":"REFRESH01"}'
+      local followed, refused, elsewhere, looped, wrong = 0, 0, 0, 0, {}
+      -- Each case: the status, the Location, and the target the exchange is
+      -- asked again at, or false where the redirect is refused. A Location of
+      -- a query alone keeps the path that answered.
+      for _, case in ipairs({ { 307, "/api/moved/token", "/api/moved/token" },
+        { 308, "ORIGIN", "/api/moved/token" }, { 307, "?step=2", "/api/auth/token?step=2" },
+        { 307, "OTHER", false }, { 302, "/api/moved/token", false },
+        { 307, "/api/auth/token", false } }) do
+        local res, base, location, seen = against_origins(case[1], case[2],
+          { redirect = "same-origin" })
+        local mine, exchanged = {}, 0
+        for _, r in ipairs(seen) do
+          if r.where == "other" then
+            elsewhere = elsewhere + 1
+          elseif r.path == "/api/auth/token" then
+            exchanged = exchanged + 1
+          else
+            mine[#mine + 1] = r.method .. " " .. r.path .. " " .. r.body
+          end
+        end
+
+        local message = tostring(res and res.err)
+        local want = "token exchange failed: " .. case[1] .. " from " .. base .. "/auth/token"
+        if case[3] and res and res.ok == true and #mine == 2
+          and mine[1] == "POST " .. case[3] .. sent then
+          followed = followed + 1
+        elseif not case[3] and #mine == 0 and message:find(want, 1, true) then
+          refused = refused + 1
+        else
+          wrong[#wrong + 1] = case[1] .. " to " .. location .. ": " .. message .. " " ..
+            table.concat(mine, "; ")
+        end
+        if case[2] == "/api/auth/token" then looped = exchanged end
+      end
+
+      print("\nsecrets: exchange opt-in followed " .. followed .. " redirect(s) on its own origin, " ..
+        "refused " .. refused .. ", " .. elsewhere .. " elsewhere")
+
+      assert.are.equal(0, elsewhere, "the exchange reached another origin")
+      assert.are.same({}, wrong)
+      assert.are.equal(3, followed)
+      assert.are.equal(3, refused)
+      -- A redirect to itself stops at the hop limit.
+      assert.are.equal(6, looped)
+    end)
+
+    -- The client-credentials grant: a form body, the client's own Basic
+    -- credentials, and the token renewed on a refusal or once its life is
+    -- spent.
+    it("the client credentials grant", function()
+      local CLIENTID = "CLIENT01"
+      -- Each half is form-encoded before the pair is joined: the colon, the
+      -- slash and the space must not reach the Basic value as they are.
+      local CLIENTSECRET = "S3CR:ET/01 x"
+      local PAIR = "CLIENT01:S3CR%3AET%2F01+x"
+      local GRANT = "grant_type=client_credentials"
+      local seen = { bought = 0, refusal = 0, expiry = 0, getonly = 0 }
+
+      -- A store of its own, so the options the caller set do not carry the pair.
+      local store = custom_provider(function(name)
+        if name == "client.id" then return CLIENTID end
+        if name == "client.secret" then return CLIENTSECRET end
+        return nil
+      end, "client")
+
+      local function grant_client(w, xextra, providers, sdkextra)
+        local exchange = { active = true, grant = "client_credentials" }
+        for k, v in pairs(xextra or {}) do exchange[k] = v end
+        local sdkopts = {
+          feature = { secrets = { active = true, providers = providers or { store }, exchange = exchange } },
+        }
+        for k, v in pairs(sdkextra or {}) do sdkopts[k] = v end
+        return secrets_client(w, sdkopts)
+      end
+
+      -- Every purchase was the grant: this form body, and the client's own
+      -- Basic credentials.
+      local function granted(w, body, basic, what)
+        for _, t in ipairs(w.token()) do
+          assert.are.equal("application/x-www-form-urlencoded", t.ctype, what .. ": form-encoded")
+          assert.are.equal("Basic " .. base64(basic), t.authz, what .. ": the client's Basic credentials")
+          assert.are.equal(body, t.body, what .. ": the form body")
+          assert.are.equal("manual", t.redirect, what .. ": no redirect followed")
+        end
+        seen.bought = seen.bought + #w.token()
+      end
+
+      local w = make_wire()
+      local res = grant_client(w, { scope = "payments:read accounts" }):direct({ path = "/probe" })
+      assert.is_true(res.ok, tostring(res.err))
+      assert.are.equal(1, #w.token())
+      granted(w, GRANT .. "&scope=payments%3Aread+accounts", PAIR, "with a scope")
+      assert_credential(w.api()[1].auth, "ACCESS01")
+
+      w = make_wire({ expires = 3600 })
+      local client = grant_client(w)
+      client:direct({ path = "/probe" })
+      client:direct({ path = "/probe" })
+      assert.are.equal(1, #w.token(), "a token still in its life is not rebought")
+      granted(w, GRANT, PAIR, "without a scope")
+      assert_credential(w.api()[2].auth, "ACCESS01")
+
+      w = make_wire()
+      client = grant_client(w, { clientid = "EXPLICITID01", clientsecret = "EXPLICITSECRET01" })
+      client:direct({ path = "/probe" })
+      granted(w, GRANT, "EXPLICITID01:EXPLICITSECRET01", "explicit options")
+      assert.are.equal("EXPLICITID01",
+        secrets_feature_of(client):sekreto():getfrom("options", "client.id"))
+
+      w = make_wire({ apistatus = { 401, 200 } })
+      res = grant_client(w):direct({ path = "/probe" })
+      assert.is_true(res.ok, tostring(res.err))
+      assert.are.equal(2, #w.token(), "a refusal buys another token")
+      assert.are.equal(2, #w.api(), "the request is retried")
+      assert_credential(w.api()[2].auth, "ACCESS02")
+      granted(w, GRANT, PAIR, "on a refusal")
+      seen.refusal = #w.token() - 1
+
+      w = make_wire({ expires = 1 })
+      client = grant_client(w)
+      client:direct({ path = "/probe" })
+      local ok, socket = pcall(require, "socket")
+      if ok and type(socket.sleep) == "function" then
+        socket.sleep(1.1)
+      else
+        local target = os.clock() + 1.1
+        while os.clock() < target do end
+      end
+      client:direct({ path = "/probe" })
+      assert.are.equal(2, #w.token(), "an expired token is renewed before it is sent")
+      assert.are.equal(2, #w.api(), "the renewal waits for no refusal")
+      assert_credential(w.api()[2].auth, "ACCESS02")
+      granted(w, GRANT, PAIR, "on expiry")
+      seen.expiry = #w.token() - 1
+
+      w = make_wire()
+      res = grant_client(w, nil, { { kind = "memory", values = {} } }):direct({ path = "/probe" })
+      assert.is_false(res.ok)
+      assert.is_truthy(tostring(res.err):find("no client credentials: the provider chain has no " ..
+        "'client.id', and feature.secrets.exchange.clientid is unset", 1, true), tostring(res.err))
+      assert.are.equal(0, #w.calls)
+
+      -- No system.fetch: a supplied one is the caller's, and is not guarded.
+      -- Nothing listens on port 9, so a purchase the guard let through fails
+      -- there. Lua cannot set its own environment, so the test answers for
+      -- os.getenv.
+      local getenv = os.getenv
+      os.getenv = function(name)
+        if name == "VOXGIG_GETONLY_GUARD" then
+          return "TRUE"
+        end
+        return getenv(name)
+      end
+      local passed, guarded = pcall(function()
+        return grant_client(nil, nil, nil, { base = "http://127.0.0.1:9/api" }):direct({ path = "/probe" })
+      end)
+      os.getenv = getenv
+      if not passed then
+        error(guarded, 0)
+      end
+      assert.is_false(guarded.ok)
+      assert.is_truthy(tostring(guarded.err):find("[GET-ONLY GUARD] blocked POST /api/auth/token", 1, true),
+        tostring(guarded.err))
+      seen.getonly = 1
+
+      -- Bought, refused, and the second purchase fails: the refusal is the
+      -- answer. Then the first purchase fails.
+      w = make_wire({ apistatus = { 401 }, tokenfail = 2 })
+      client = grant_client(w)
+      local failed = client:direct({ path = "/probe" })
+      assert.are.equal(2, #w.token())
+      assert.is_false(failed.ok)
+      local broken = grant_client(make_wire({ tokenfail = 1 })):direct({ path = "/probe" })
+      assert.is_truthy(tostring(broken.err):find("token exchange failed: 500", 1, true), tostring(broken.err))
+
+      local basic = base64(PAIR)
+      local rootctx = secrets_feature_of(client)._rootctx
+      local cleaned = rootctx.utility.clean(rootctx,
+        "id " .. CLIENTID .. ", secret " .. CLIENTSECRET .. ", basic " .. basic)
+      local options = require("dkjson").encode(client:options_map(), {
+        exception = function() return "null" end,
+      })
+      local surfaces = { options, tostring(failed.err), tostring(broken.err), tostring(cleaned) }
+      local leaks = 0
+      for _, text in ipairs(surfaces) do
+        for _, held in ipairs({ CLIENTID, CLIENTSECRET, basic }) do
+          if text:find(held, 1, true) then
+            leaks = leaks + 1
+            break
+          end
+        end
+      end
+      assert.are.equal(0, leaks, "a client credential was carried out: " .. table.concat(surfaces, " | "))
+
+      print("\nsecrets: client credentials grant bought " .. seen.bought .. " token(s), renewed " ..
+        seen.refusal .. " on a refusal and " .. seen.expiry .. " on expiry, refused " ..
+        seen.getonly .. " under GET-only, " .. leaks .. " leak(s)")
+    end)
+
+    it("test mode buys nothing", function()
+      -- A LIVE construction (so the feature is installed through extend),
+      -- switched to test mode before the first request: the wrapper runs
+      -- before the mode block in the base fetcher, so the purchase is what
+      -- test mode sees - and it must answer the deterministic fake token
+      -- without touching the token endpoint.
+      local w = make_wire()
+      local client = exchange_client(w)
+      local sf = secrets_feature_of(client)
+      client.mode = "test"
+
+      local res = client:direct({ path = "/probe" })
+      assert.is_false(res.ok, "test mode must block the request itself")
+      assert.are.equal("test-access_token", sf:credential())
+      assert.are.equal(0, #w.token(), "test mode must not reach the token endpoint")
+    end)
+  end)
+
+  -- With the feature active the auth step leaves no mark, since the
+  -- credential is placed later, at the transport: a refusal reads as the
+  -- server sent it.
+  describe("refusal reads bare", function()
+
+    it("with the feature active a refusal reads bare", function()
+      local seen = { resolved = 0, purchased = 0, none = 0 }
+
+      local function refused(w, feature)
+        local client = secrets_client(w, { feature = feature })
+        local before = #w.api()
+        local _, err = drive_entity_op_until(client, "reached the transport",
+          function() return before < #w.api() end)
+        assert.is_table(err, "a 401 did not fail the operation")
+        local msg = tostring(err.msg)
+        assert.is_truthy(msg:match("request: 401: [^:]*$"), "expected a bare message, got: " .. msg)
+      end
+
+      local w = make_wire({ apistatus = { 401 } })
+      refused(w, chain({ memory("BAREKEY01") }))
+      assert_credential(w.api()[1].auth, "BAREKEY01")
+      seen.resolved = seen.resolved + 1
+
+      w = make_wire({ apistatus = { 401, 401 } })
+      refused(w, chain({ { kind = "memory", values = { REFRESH_TOKEN = "BAREREFRESH01" } } },
+        { name = "refresh_token", exchange = { active = true } }))
+      assert.are.equal(2, #w.api(), "the refusal was not retried with a bought token")
+      assert_credential(w.api()[2].auth, "ACCESS02")
+      seen.purchased = seen.purchased + 1
+
+      w = make_wire({ apistatus = { 401 } })
+      refused(w, chain({ custom_provider(function() return nil end, "empty") }))
+      assert.is_false(w.api()[1].has, "nothing resolved, yet a credential went out")
+      seen.none = seen.none + 1
+
+      print("\nsecrets: 401 bare with a resolved credential: " .. seen.resolved ..
+        ", after a purchase: " .. seen.purchased .. ", with none: " .. seen.none)
+    end)
+  end)
+end)
+
+
+-- Off by the config where it declares no auth, else by clearing
+-- `options.auth` after construction, the suppression Lua can express:
+-- either way the feature places no credential, buys no token and retries
+-- nothing.
+describe("secrets with auth off", function()
+
+  it("places no credential and buys no token", function()
+    local declared = nil ~= (require("config_shared")().options or {}).auth
+    local by = declared and "option" or "config"
+    local secrets = { "OFFKEY01", "OFFKEY02", "OFFREFRESH01", "ACCESS01" }
+    local function carries(call)
+      if call.has then return true end
+      for _, secret in ipairs(secrets) do
+        if call.values:find(secret, 1, true) then return true end
+      end
+      return false
+    end
+    local sent, bought = {}, 0
+
+    local refresh = { kind = "memory", values = { REFRESH_TOKEN = "OFFREFRESH01" } }
+    local scenarios = {
+      { "a key the chain resolves", {}, chain({ memory("OFFKEY01") }), { 200 } },
+      { "an explicit apikey", { apikey = "OFFKEY02" }, { secrets = { active = true } }, { 200 } },
+      { "a refusal", {},
+        chain({ refresh }, { name = "refresh_token", exchange = { active = true } }), { 401 } },
+    }
+
+    for _, scenario in ipairs(scenarios) do
+      local what, sdkopts, feature, statuses = table.unpack(scenario)
+      local w = make_wire({ apistatus = statuses })
+      local opts = { feature = feature }
+      for k, v in pairs(sdkopts) do opts[k] = v end
+      local client = secrets_client(w, opts)
+      if declared then
+        client.options.auth = nil
+      end
+
+      client:direct({ path = "/probe" })
+
+      assert.are.equal(1, #w.api(), what .. ": a request was retried with auth off")
+      assert.are.equal(0, #w.token(), what .. ": a token was bought with auth off")
+      assert.is_false(carries(w.api()[1]), what .. ": a credential was sent with auth off")
+      assert.is_nil(secrets_feature_of(client):credential(),
+        what .. ": the feature resolved a credential with auth off")
+
+      for _, call in ipairs(w.api()) do sent[#sent + 1] = call end
+      bought = bought + #w.token()
+    end
+
+    local carried = 0
+    for _, call in ipairs(sent) do
+      if carries(call) then carried = carried + 1 end
+    end
+    print("\nsecrets: auth off by " .. by .. ": " .. #sent .. " request(s), " ..
+      carried .. " credential(s), " .. bought .. " token(s)")
+  end)
+end)

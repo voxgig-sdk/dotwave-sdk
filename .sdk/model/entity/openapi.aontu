@@ -1,0 +1,47 @@
+# Entity: openapi
+
+main: kit: entity: openapi: {
+
+  alias: field: {}
+
+  name: "openapi"
+  op: {
+    load: {
+      name: "load"
+      points: [
+        {
+          co: {
+            id: "GET /v1/openapi.json"
+            source: "openapi3"
+            version: 2
+          }
+          cr: "none"
+          m: "GET"
+          o: "/v1/openapi.json"
+          rs: {
+            kind: "json"
+            media: "application/json"
+          }
+          s: [
+            {
+              lit: "v1"
+            }
+            {
+              lit: "openapi.json"
+            }
+          ]
+          t: {
+            req: "`reqdata`"
+            res: "`body`"
+          }
+        }
+      ]
+    }
+  }
+
+  fields: {
+  }
+
+
+
+}

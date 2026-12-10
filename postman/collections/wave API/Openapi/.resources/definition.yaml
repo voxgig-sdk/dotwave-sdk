@@ -1,0 +1,10 @@
+$kind: collection
+id: "9cd5df99-5865-5949-b122-033f8a53e853"
+description: |-
+  The OpenAPI document of the API itself: load it. It needs no key.
+
+  The **openapi** entity. Its requests address one record by `{{openapi_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+order: 5000

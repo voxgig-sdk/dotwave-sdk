@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project | .wave API</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body><a class="skip" href="#content">Skip to content</a>
+<header class="site-header"><a class="site-title" href="../index.html">.wave API<span>SDK documentation</span></a><div class="site-links"><a class="repo-link" href="https://github.com/voxgig-sdk/dotwave-sdk">voxgig-sdk/dotwave-sdk</a></div></header>
+<div class="site-notice" role="note"></div>
+<div class="shell"><nav class="site-nav" aria-label="Documentation"><div class="search"><label for="search">Search documentation</label><input id="search" type="search" data-base="../" placeholder="Find a guide or reference"><div id="results" aria-live="polite"></div></div><details><summary>Overview</summary><a href="../index.html">.wave API</a></details>
+<details open><summary>API</summary><a href="../api/index.html">API overview</a>
+<a href="../api/client_secret.html">ClientSecret</a>
+<a href="../api/completion.html">Completion</a>
+<a href="../api/model.html">Model</a>
+<a href="../api/normalized_meter_event.html">NormalizedMeterEvent</a>
+<a href="../api/openapi.html">Openapi</a>
+<a aria-current="page" href="../api/project.html">Project</a><div class="nav-sections"><a class="nav-section" href="#get-v1project">GET /v1/project</a></div>
+<a href="../api/session.html">Session</a>
+<a href="../api/usage.html">Usage</a></details>
+<details><summary>Guides</summary><a href="../guides/authentication.html">Authentication</a>
+<a href="../guides/first-call.html">Make your first API call</a>
+<a href="../guides/errors.html">Handle errors</a>
+<a href="../guides/concepts.html">Entities, SDKs, and tools</a></details>
+<details><summary>SDKs</summary><a href="../sdks/go.html">Go</a>
+<a href="../sdks/lua.html">Lua</a>
+<a href="../sdks/php.html">PHP</a>
+<a href="../sdks/postman.html">Postman collections</a>
+<a href="../sdks/py.html">Python</a>
+<a href="../sdks/rb.html">Ruby</a>
+<a href="../sdks/ts.html">TypeScript</a></details>
+<details><summary>Tools</summary><a href="../tools/go-cli.html">Go CLI</a>
+<a href="../tools/go-mcp.html">Go MCP server</a></details>
+<details><summary>Features</summary><a href="../features/debug.html">Debug capture</a>
+<a href="../features/idempotency.html">Idempotency</a>
+<a href="../features/metrics.html">Metrics</a>
+<a href="../features/paging.html">Paging</a>
+<a href="../features/ratelimit.html">Rate limiting</a>
+<a href="../features/retry.html">Retry</a>
+<a href="../features/secrets.html">Secrets</a>
+<a href="../features/test.html">Test transport</a>
+<a href="../features/timeout.html">Timeout</a></details></nav><main id="content"><div class="page-context"><span class="section-dot" aria-hidden="true"></span>API</div><h1 id="project">Project</h1>
+<p>The project the key belongs to: its enabled models, its limits and the month's spend so far.</p>
+<h2 id="operations">Operations</h2>
+<p>Every route this entity exposes. Each route links to its own reference on this page.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Route</th>
+<th>SDK operation</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><a href="#get-v1project"><code>/v1/project</code></a></td>
+<td><code>load</code></td>
+<td>Successful Response</td>
+</tr>
+</tbody>
+</table>
+<h2 id="examples">Examples</h2>
+<p>One example per SDK, generated from the API model. The argument names are the parameters and fields of this entity, and the values are placeholders. The examples are not compiled or executed.</p>
+<h3 id="go">Go</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/go.html#set-up-the-client">Go setup</a>, then call the operations:</p>
+<pre><code class="language-go">project, err := client.Project(nil).Load(nil, nil)
+if err != nil {
+    panic(err)
+}
+fmt.Println(project)
+</code></pre>
+<h3 id="lua">Lua</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/lua.html#set-up-the-client">Lua setup</a>, then call the operations:</p>
+<pre><code class="language-lua">local project, err = client:Project():load()
+</code></pre>
+<h3 id="php">PHP</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/php.html#set-up-the-client">PHP setup</a>, then call the operations:</p>
+<pre><code class="language-php">$project = $client-&gt;Project()-&gt;load();
+</code></pre>
+<h3 id="python">Python</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/py.html#set-up-the-client">Python setup</a>, then call the operations:</p>
+<pre><code class="language-py">project = client.Project().load()
+</code></pre>
+<h3 id="ruby">Ruby</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/rb.html#set-up-the-client">Ruby setup</a>, then call the operations:</p>
+<pre><code class="language-rb">project = client.Project.load()
+</code></pre>
+<h3 id="typescript">TypeScript</h3>
+<p>Construct <code>client</code> as shown in the <a href="../sdks/ts.html#set-up-the-client">TypeScript setup</a>, then call the operations:</p>
+<pre><code class="language-ts">const project = await client.Project().load()
+</code></pre>
+<h2 id="fields">Fields</h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>account_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Account Id</td>
+</tr>
+<tr>
+<td><code>current_month_spend_usd</code></td>
+<td><code>number</code></td>
+<td>Yes</td>
+<td>Current Month Spend Usd</td>
+</tr>
+<tr>
+<td><code>enabled_models</code></td>
+<td><code>array</code></td>
+<td>Yes</td>
+<td>Enabled Models</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Id</td>
+</tr>
+<tr>
+<td><code>limits</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>Limits</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Name</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Object</td>
+</tr>
+</tbody>
+</table>
+<h2 id="load">load</h2>
+<h3 id="get-v1project" class="operation" data-method="get"><code>GET</code> /v1/project</h3>
+<p>Operation ID: <code>project_v1_project_get</code>.</p>
+<p>Authentication: credential (<code>apikey</code>).</p>
+<h4 id="parameters">Parameters</h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x-api-key</code></td>
+<td><code>header</code></td>
+<td><code>string or null</code></td>
+<td>No</td>
+<td>The same API key, in place of the Authorization header.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="responses">Responses</h4>
+<h5 id="200-successful-response" class="status" data-status="2xx">200: Successful Response</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>account_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Account Id</td>
+</tr>
+<tr>
+<td><code>current_month_spend_usd</code></td>
+<td><code>number</code></td>
+<td>Yes</td>
+<td>Current Month Spend Usd</td>
+</tr>
+<tr>
+<td><code>enabled_models</code></td>
+<td><code>array of string</code></td>
+<td>Yes</td>
+<td>Enabled Models</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Id</td>
+</tr>
+<tr>
+<td><code>limits</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ProjectLimitsResponse</td>
+</tr>
+<tr>
+<td><code>limits.max_concurrent_sessions</code></td>
+<td><code>integer</code></td>
+<td>Yes</td>
+<td>Max Concurrent Sessions</td>
+</tr>
+<tr>
+<td><code>limits.monthly_spend_cap_usd</code></td>
+<td><code>number</code></td>
+<td>Yes</td>
+<td>Monthly Spend Cap Usd</td>
+</tr>
+<tr>
+<td><code>limits.session_rate_per_s</code></td>
+<td><code>number</code></td>
+<td>Yes</td>
+<td>Session Rate Per S</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Name</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Object</td>
+</tr>
+</tbody>
+</table>
+<h5 id="400-bad-request" class="status" data-status="4xx">400: Bad Request</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="401-unauthorized" class="status" data-status="4xx">401: Unauthorized</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="403-forbidden" class="status" data-status="4xx">403: Forbidden</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="404-not-found" class="status" data-status="4xx">404: Not Found</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="409-conflict" class="status" data-status="4xx">409: Conflict</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="422-validation-error" class="status" data-status="4xx">422: Validation Error</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>detail</code></td>
+<td><code>array of object</code></td>
+<td>No</td>
+<td>Detail</td>
+</tr>
+<tr>
+<td><code>detail[].ctx</code></td>
+<td><code>object</code></td>
+<td>No</td>
+<td>Context</td>
+</tr>
+<tr>
+<td><code>detail[].input</code></td>
+<td><code>any</code></td>
+<td>No</td>
+<td>Input</td>
+</tr>
+<tr>
+<td><code>detail[].loc</code></td>
+<td><code>array of string or integer</code></td>
+<td>Yes</td>
+<td>Location</td>
+</tr>
+<tr>
+<td><code>detail[].msg</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>detail[].type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Error Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="429-too-many-requests" class="status" data-status="4xx">429: Too Many Requests</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="500-internal-server-error" class="status" data-status="5xx">500: Internal Server Error</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+<h5 id="503-service-unavailable" class="status" data-status="5xx">503: Service Unavailable</h5>
+<p><code>application/json</code></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error</code></td>
+<td><code>object</code></td>
+<td>Yes</td>
+<td>ErrorBody</td>
+</tr>
+<tr>
+<td><code>error.code</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Code</td>
+</tr>
+<tr>
+<td><code>error.message</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Message</td>
+</tr>
+<tr>
+<td><code>error.param</code></td>
+<td><code>string or null</code></td>
+<td>Yes</td>
+<td>Param</td>
+</tr>
+<tr>
+<td><code>error.request_id</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Request Id</td>
+</tr>
+<tr>
+<td><code>error.retry_after_ms</code></td>
+<td><code>integer or null</code></td>
+<td>Yes</td>
+<td>Retry After Ms</td>
+</tr>
+<tr>
+<td><code>error.type</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>Type</td>
+</tr>
+</tbody>
+</table>
+</main></div>
+<script src="../assets/search.js" defer></script></body></html>

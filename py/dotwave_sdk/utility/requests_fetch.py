@@ -1,0 +1,164 @@
+# Dotwave SDK utility: the requests transport, an opt-in
+#
+#   from dotwave_sdk.utility.requests_fetch import requests_fetch
+#   client = DotwaveSDK({"system": {"fetch": requests_fetch}})
+#
+# The default transport is the standard library's (utility/fetcher.py).
+# This one needs the requests package, imported here so a missing one
+# fails at the import rather than at the first request.
+
+from __future__ import annotations
+from typing import Any
+import threading
+from http.cookiejar import DefaultCookiePolicy
+from urllib.parse import urljoin
+
+import requests
+
+from dotwave_sdk.utility.voxgig_struct import voxgig_struct as vs
+from dotwave_sdk.utility.fetcher import (
+    _REDIRECT_MAX, _SENDING, _getonly_refusal, _is_credential, _origin_of, _request_data,
+    _request_headers, _response)
+
+
+_SESSION: _Session | None = None
+_SESSION_LOCK = threading.Lock()
+
+
+# A hop the client's signer refused, carried out of requests' redirect loop.
+class _Refused(Exception):
+    def __init__(self, err: Any) -> None:
+        super().__init__(str(err))
+        self.err = err
+
+
+# requests rebuilds each hop from the one before it, without its Cookie
+# and, on a change of host or port, without its Authorization.
+class _Session(requests.Session):
+    # Another origin is sent no credential, under any name; the same origin
+    # keeps the Cookie it was sent.
+    def rebuild_auth(self, prepared_request: requests.PreparedRequest,
+                     response: requests.Response) -> None:
+        sent = response.request
+        headers = prepared_request.headers
+        ctx = _SENDING.get()
+        crosses = _origin_of(prepared_request.url) != _origin_of(sent.url)
+        if crosses:
+            for name in list(headers):
+                if _is_credential(ctx, name, headers[name]):
+                    del headers[name]
+        elif "Cookie" in sent.headers:
+            headers.setdefault("Cookie", sent.headers["Cookie"])
+        super().rebuild_auth(prepared_request, response)
+
+        # A signature covers one request, so a hop is signed afresh while the
+        # chain is on its first origin; once it has left, no hop is signed.
+        # requests can give a hop a history without its first response, so
+        # each request carries whether its chain has left.
+        left = crosses or getattr(sent, "_chain_left", False)
+        setattr(prepared_request, "_chain_left", left)
+        signer = getattr(getattr(ctx, "client", None), "_signer", None)
+        if not left and signer is not None:
+            signed, refused = signer(ctx, prepared_request.url, {
+                "method": prepared_request.method, "headers": dict(headers),
+                "body": prepared_request.body})
+            if refused is not None:
+                raise _Refused(refused)
+            headers.clear()
+            headers.update(signed["headers"])
+
+    # A body is not sent on to another origin: the 3xx is the answer.
+    def get_redirect_target(self, resp: requests.Response) -> str | None:
+        target = super().get_redirect_target(resp)
+        crosses = target is not None and \
+            _origin_of(urljoin(resp.url, target)) != _origin_of(resp.url)
+        if crosses and resp.request.body is not None and resp.status_code in (307, 308):
+            return None
+        return target
+
+
+# A body still to be read, decoded as it arrives; closing it releases the
+# connection.
+class _StreamBody:
+    def __init__(self, resp: requests.Response) -> None:
+        self._resp = resp
+
+    # What has arrived, up to size, without waiting for the rest of it; with
+    # no size, the whole of what is left.
+    def read(self, size: int = -1) -> bytes:
+        raw = self._resp.raw
+        if size is None or size < 0:
+            out: bytes = raw.read(decode_content=True)
+            return out
+        read1 = getattr(raw, "read1", None)
+        if callable(read1):
+            got: bytes = read1(size, decode_content=True)
+            return got
+        part: bytes = raw.read(size, decode_content=True)
+        return part
+
+    def close(self) -> None:
+        self._resp.close()
+
+
+# Pooled connections, retaining no response cookie between calls.
+def _session() -> _Session:
+    global _SESSION
+    if _SESSION is None:
+        with _SESSION_LOCK:
+            if _SESSION is None:
+                session = _Session()
+                session.max_redirects = _REDIRECT_MAX
+                session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+                _SESSION = session
+    return _SESSION
+
+
+def requests_fetch(fullurl: str, fetchdef: dict[str, Any]) -> tuple[dict[str, Any] | None, Any]:
+    method = fetchdef.get("method", "GET")
+    refused = _getonly_refusal(fullurl, method)
+    if refused is not None:
+        return None, refused
+
+    headers = _request_headers(fetchdef)
+    data = _request_data(fetchdef.get("body"))
+
+    kwargs: dict[str, Any] = {"allow_redirects": fetchdef.get("redirect") != "manual"}
+
+    proxy = fetchdef.get("proxy")
+    if isinstance(proxy, str) and proxy:
+        kwargs["proxies"] = {"http": proxy, "https": proxy}
+
+    timeout = fetchdef.get("timeout")
+    if isinstance(timeout, (int, float)) and timeout > 0:
+        kwargs["timeout"] = timeout
+    elif isinstance(fetchdef.get("limits"), tuple):
+        kwargs["timeout"] = fetchdef["limits"]
+
+    # A raw success body is left unread: the raw codec reads it to maxBuffer.
+    ctx = _SENDING.get()
+    raw = ctx is not None and "raw" == vs.getpath(getattr(ctx, "point", None), "response.kind")
+    if raw:
+        kwargs["stream"] = True
+
+    try:
+        resp = _session().request(method, fullurl, data=data, headers=headers, **kwargs)
+        if raw and resp.status_code < 400:
+            return {
+                "status": resp.status_code,
+                "statusText": resp.reason or "OK",
+                "headers": {k.lower(): v for k, v in resp.headers.items()},
+                "body": _StreamBody(resp),
+            }, None
+        # Bytes that are not text still reach the unreadable-body error.
+        body = resp.content.decode("utf-8", errors="replace")
+    except _Refused as e:
+        return None, e.err
+    except Exception as e:
+        # The limits of a timed transfer read the kind of a timeout from it.
+        if fetchdef.get("timed") is True and "Timeout" in type(e).__name__:
+            return None, e
+        return None, str(e)
+
+    resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+    return _response(resp.status_code, resp.reason, resp_headers, body), None

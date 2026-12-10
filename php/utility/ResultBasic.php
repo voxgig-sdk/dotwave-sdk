@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+
+// Dotwave SDK utility: result_basic
+
+class DotwaveResultBasic
+{
+    /**
+     * @param DotwaveContext $ctx
+     * @return ?DotwaveResult
+     */
+    public static function call(DotwaveContext $ctx): ?DotwaveResult
+    {
+        $response = $ctx->response;
+        $result = $ctx->result;
+        if ($result && $response) {
+            $result->status = $response->status;
+            $result->status_text = $response->status_text;
+            if ($result->status >= 400) {
+                $msg = "request: {$result->status}: {$result->status_text}"
+                    . self::credentialHint($ctx, $result->status);
+                if ($result->err) {
+                    $prev = ($result->err instanceof DotwaveError) ? $result->err->msg : (string)$result->err;
+                    $result->err = $ctx->make_error('request_status', "{$prev}: {$msg}");
+                } else {
+                    $result->err = $ctx->make_error('request_status', $msg);
+                }
+            } elseif ($response->err) {
+                $result->err = $response->err;
+            }
+        }
+        return $result;
+    }
+
+    // A 401 or 403 to a request the auth step marked as sent without a
+    // credential names the options the scheme takes that the client has not
+    // set, or says auth is switched off. No mark, no hint.
+    private static function credentialHint(DotwaveContext $ctx, int $status): string
+    {
+        $mark = $ctx->out['credential'] ?? null;
+        $mark = is_array($mark) ? $mark : [];
+        $needs = \Voxgig\Struct\Struct::islist($mark['needs'] ?? null) ? iterator_to_array($mark['needs'], false) : [];
+        $unset = \Voxgig\Struct\Struct::islist($mark['unset'] ?? null) ? iterator_to_array($mark['unset'], false) : [];
+        if ((401 !== $status && 403 !== $status) || false !== ($mark['sent'] ?? null) || [] === $needs) {
+            return '';
+        }
+        if (true === ($mark['off'] ?? null)) {
+            return ': auth is switched off for this client';
+        }
+        return [] === $unset ? '' :
+            ': the ' . implode(' and ', $unset) . (1 < count($unset) ? ' options are' : ' option is') . ' not set';
+    }
+}

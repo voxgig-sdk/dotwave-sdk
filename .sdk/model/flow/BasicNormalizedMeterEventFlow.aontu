@@ -1,0 +1,29 @@
+# BasicNormalizedMeterEventFlow
+
+main: kit: flow: BasicNormalizedMeterEventFlow:
+{
+  entity: "normalized_meter_event",
+  kind: "basic",
+  name: "BasicNormalizedMeterEventFlow",
+  step: [
+    {
+      a: false,
+      i: {
+        ref: "normalized_meter_event_ref01",
+        srcdatavar: "normalized_meter_event_ref01_data",
+        suffix: "_dt0"
+      }
+
+      o: "load",
+      v: [
+        {
+          apply: "TextFieldMark",
+          def: {
+            mark: "Mark01-normalized_meter_event_ref01"
+          }
+        }
+      ]
+    }
+  ],
+  "key$": "BasicNormalizedMeterEventFlow"
+}

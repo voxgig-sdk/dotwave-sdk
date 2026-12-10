@@ -1,0 +1,10 @@
+$kind: collection
+id: cd49ba0d-7047-5309-acf1-41cb4c502629
+description: |-
+  The project's metered usage events as newline-delimited JSON, read as bytes.
+
+  The **normalized_meter_event** entity. Its requests address one record by `{{normalized_meter_event_id}}`, which a list or a create remembers.
+
+  | field | type | required | |
+  |---|---|---|---|
+order: 4000

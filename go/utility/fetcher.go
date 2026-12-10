@@ -1,0 +1,778 @@
+package utility
+
+import (
+	"bufio"
+	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"compress/zlib"
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	vs "github.com/voxgig-sdk/dotwave-sdk/go/utility/struct"
+
+	"github.com/voxgig-sdk/dotwave-sdk/go/core"
+)
+
+// Clients keyed by proxy URL and TLS trust. A client per request would open
+// a fresh connection every call; a cached one pools like http.DefaultClient.
+var transportClients sync.Map
+
+// The tls option: a SHA-256 pin, bare or colon-paired, and a PEM trusted as
+// the authority. Empty is unset.
+func tlsTrust(ctx *core.Context) ([]byte, string, error) {
+	var fingerprint, ca string
+	if nil != ctx && nil != ctx.Client {
+		options := ctx.Client.OptionsMap()
+		fingerprint, _ = vs.GetPath(options, []any{"tls", "fingerprint"}).(string)
+		ca, _ = vs.GetPath(options, []any{"tls", "ca"}).(string)
+	}
+	fingerprint = strings.TrimSpace(fingerprint)
+	ca = strings.TrimSpace(ca)
+	if "" == fingerprint {
+		return nil, ca, nil
+	}
+	hexpin := strings.ToLower(fingerprint)
+	hexpin = strings.ReplaceAll(strings.TrimPrefix(hexpin, "sha256:"), ":", "")
+	pin, err := hex.DecodeString(hexpin)
+	if nil != err || 32 != len(pin) {
+		return nil, "", errors.New("tls.fingerprint is not a SHA-256 fingerprint of 64 hex digits")
+	}
+	return pin, ca, nil
+}
+
+// Under a pin, crypto/tls's own chain check is replaced, not dropped:
+// VerifyConnection checks the chain against the pinned certificate (or the
+// ca), with its name and dates, before any byte of the request is written.
+// The name is the host the request names: crypto/tls keeps none for an IP
+// address, and through a proxy nothing else knows the destination.
+func tlsConfig(pin []byte, ca string, host string) (*tls.Config, error) {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	var roots *x509.CertPool
+	if "" != ca {
+		roots = x509.NewCertPool()
+		if !roots.AppendCertsFromPEM([]byte(ca)) {
+			return nil, errors.New("tls.ca holds no PEM certificate")
+		}
+		cfg.RootCAs = roots
+	}
+	if nil == pin {
+		return cfg, nil
+	}
+	cfg.InsecureSkipVerify = true
+	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if 0 == len(cs.PeerCertificates) {
+			return errors.New("the server presented no certificate")
+		}
+		leaf := cs.PeerCertificates[0]
+		sum := sha256.Sum256(leaf.Raw)
+		if !bytes.Equal(sum[:], pin) {
+			return errors.New("the server's certificate is not the one tls.fingerprint names")
+		}
+		anchors := roots
+		if nil == anchors {
+			anchors = x509.NewCertPool()
+			anchors.AddCert(leaf)
+		}
+		chain := x509.NewCertPool()
+		for _, cert := range cs.PeerCertificates[1:] {
+			chain.AddCert(cert)
+		}
+		if "" == host {
+			return errors.New("tls.fingerprint has no host to verify the certificate against")
+		}
+		_, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: anchors, Intermediates: chain})
+		return err
+	}
+	return cfg, nil
+}
+
+func clientFor(ctx *core.Context, fetchdef map[string]any) (*http.Client, error) {
+	client := http.DefaultClient
+
+	proxy, _ := fetchdef["proxy"].(string)
+	pin, ca, err := tlsTrust(ctx)
+	if nil != err {
+		return nil, err
+	}
+	key := proxy + "\n" + hex.EncodeToString(pin) + "\n" + ca
+
+	if "\n\n" != key {
+		if cached, ok := transportClients.Load(key); ok {
+			client = cached.(*http.Client)
+		} else {
+			// http.DefaultTransport is a package variable the host program can
+			// replace, and an unchecked assertion on it panics the SDK inside
+			// whatever called it. Clone the real one where it is there, and
+			// build a plain transport where it is not.
+			var transport *http.Transport
+			if def, ok := http.DefaultTransport.(*http.Transport); ok {
+				transport = def.Clone()
+			} else {
+				transport = &http.Transport{}
+			}
+			var proxyURL *url.URL
+			if "" != proxy {
+				if parsed, perr := url.Parse(proxy); perr == nil {
+					proxyURL = parsed
+					transport.Proxy = http.ProxyURL(proxyURL)
+				}
+			}
+			var roundtrip http.RoundTripper = transport
+			if nil != pin || "" != ca {
+				if _, cerr := tlsConfig(pin, ca, ""); nil != cerr {
+					return nil, cerr
+				}
+				// net/http would meet an https proxy with TLSClientConfig, the
+				// destination's trust; the proxy is met with the normal trust.
+				if nil != proxyURL && "https" == strings.ToLower(proxyURL.Scheme) {
+					proxyHost := proxyURL.Hostname()
+					transport.DialTLSContext = func(dctx context.Context, network, addr string) (net.Conn, error) {
+						dialer := &tls.Dialer{Config: &tls.Config{MinVersion: tls.VersionTLS12, ServerName: proxyHost}}
+						return dialer.DialContext(dctx, network, addr)
+					}
+				}
+				roundtrip = &trustedTransport{base: transport, pin: pin, ca: ca}
+			}
+			cached, _ := transportClients.LoadOrStore(key, &http.Client{Transport: roundtrip})
+			client = cached.(*http.Client)
+		}
+	}
+
+	// A shallow copy shares the pooled Transport; only CheckRedirect differs.
+	policy := *client
+	policy.CheckRedirect = followRedirect(ctx, fetchdef)
+	// A bound in milliseconds, for a caller beneath the timeout feature.
+	if ms := core.ToInt(fetchdef["timeout"]); 0 < ms {
+		policy.Timeout = time.Duration(ms) * time.Millisecond
+	}
+	if redirect, ok := fetchdef["redirect"].(string); ok && redirect == "manual" {
+		policy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	}
+
+	return &policy, nil
+}
+
+// One pooled transport per destination host, each verifying against that
+// host, so a redirect or a CONNECT tunnel is checked against the name or IP
+// its own request names.
+type trustedTransport struct {
+	base  *http.Transport
+	pin   []byte
+	ca    string
+	hosts sync.Map
+}
+
+func (t *trustedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	host := req.URL.Hostname()
+	if found, ok := t.hosts.Load(host); ok {
+		return found.(*http.Transport).RoundTrip(req)
+	}
+	cfg, err := tlsConfig(t.pin, t.ca, host)
+	if nil != err {
+		return nil, err
+	}
+	cfg.ServerName = host
+	transport := t.base.Clone()
+	transport.TLSClientConfig = cfg
+	found, _ := t.hosts.LoadOrStore(host, transport)
+	return found.(*http.Transport).RoundTrip(req)
+}
+
+const maxRedirects = 5
+
+// What an error answer to a file point is read to; the rest is never read.
+const errorBodyMax = 65536
+
+var credentialHeaders = []string{"authorization", "cookie", "proxy-authorization"}
+
+// What another origin is not sent: the names every client drops, and
+// whatever the SDK holds as a secret, by its name or by its value.
+func isCredential(ctx *core.Context, name string, value string) bool {
+	for _, fixed := range credentialHeaders {
+		if strings.EqualFold(fixed, name) {
+			return true
+		}
+	}
+	return ctx != nil && ctx.Utility != nil && ctx.Utility.CleanSecret != nil &&
+		ctx.Utility.CleanSecret(ctx, name, value)
+}
+
+// Scheme, host and port; a URL that names no port is on its scheme's own.
+func originOf(u *url.URL) string {
+	scheme := strings.ToLower(u.Scheme)
+	port := u.Port()
+	if "" == port {
+		port = map[string]string{"http": "80", "https": "443"}[scheme]
+	}
+	return scheme + "://" + strings.ToLower(u.Hostname()) + ":" + port
+}
+
+// Each redirect passes the GET-only guard; past maxRedirects hops, or where a
+// body would go on to another origin, the last 3xx is the answer. net/http
+// copies the first request's headers onto every hop, so once a chain has left
+// its first origin no request in it keeps a credential. A file transfer is
+// decided by followRedirects instead.
+func followRedirect(ctx *core.Context, fetchdef map[string]any) func(req *http.Request, via []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return http.ErrUseLastResponse
+		}
+
+		home := originOf(via[0].URL)
+		left := home != originOf(req.URL)
+		for _, sent := range via {
+			left = left || home != originOf(sent.URL)
+		}
+
+		if left {
+			if nil != req.Body && http.NoBody != req.Body {
+				return http.ErrUseLastResponse
+			}
+			// net/http adds a Referer naming the URL it came from, query and all.
+			req.Header.Del("Referer")
+			for name, values := range req.Header {
+				if isCredential(ctx, name, strings.Join(values, ", ")) {
+					delete(req.Header, name)
+				}
+			}
+		}
+
+		if refused := GetOnlyRefusal(req.URL.String(), req.Method); nil != refused {
+			return refused
+		}
+
+		// A signature covers one request, so a same-origin hop is signed afresh;
+		// a hop once the chain has left has already lost the signature.
+		if left || nil == ctx || nil == ctx.Client || nil == ctx.Client.Signer {
+			return nil
+		}
+		return signHop(ctx, req)
+	}
+}
+
+var redirectStatus = map[int]bool{301: true, 302: true, 303: true, 307: true, 308: true}
+
+var fileRedirect = map[int]bool{301: true, 302: true, 307: true, 308: true}
+
+// A transfer, or a request whose body was built from a binary source.
+func governed(ctx *core.Context, fetchdef map[string]any) bool {
+	return nil != transferOf(ctx, fetchdef) || carriesFile(ctx)
+}
+
+func carriesFile(ctx *core.Context) bool {
+	return nil != ctx && 0 < len(ctx.Sources)
+}
+
+// A body that is not read is let go.
+func cancelBody(res map[string]any) {
+	for _, body := range []any{res["stream"], res["body"]} {
+		if closer, ok := body.(io.Closer); ok {
+			closer.Close()
+		}
+	}
+}
+
+// Followed here, whatever fetch sends the request, for a transfer or a
+// request carrying a file: each hop passes the transfer's rule and the
+// GET-only guard; a redirect the fetch followed itself is refused, and one
+// that leaves a file behind is never the answer.
+func followRedirects(ctx *core.Context, fetch func(string, map[string]any) (any, error),
+	fullurl string, fetchdef map[string]any) (any, error) {
+	current := fullurl
+	def := map[string]any{}
+	for k, v := range fetchdef {
+		def[k] = v
+	}
+	def["redirect"] = "manual"
+	left := false
+
+	for hops := 0; ; hops++ {
+		got, err := fetch(current, def)
+		if nil != err {
+			return got, err
+		}
+		res, ok := got.(map[string]any)
+		if !ok {
+			return got, nil
+		}
+		status := core.ToInt(res["status"])
+		refuse := func(why string) (any, error) {
+			cancelBody(res)
+			return nil, redirectRefused(ctx, status, why)
+		}
+
+		final, _ := res["url"].(string)
+		if true == res["redirected"] || ("" != final && originText(final) != originText(current)) {
+			return refuse("the transport followed a redirect itself")
+		}
+
+		filed := nil == transferOf(ctx, def) && carriesFile(ctx) && fileRedirect[status]
+		location := core.HeaderValue(res["headers"], "location")
+		if "" == location || !redirectStatus[status] || maxRedirects <= hops {
+			if !filed {
+				return res, nil
+			}
+			if "" == location {
+				return refuse("it names no location")
+			}
+			return refuse("it is past the redirect limit")
+		}
+
+		from, _ := url.Parse(current)
+		next, perr := url.Parse(location)
+		if nil == from || nil != perr {
+			if !filed {
+				return res, nil
+			}
+			return refuse("its location is not a URL")
+		}
+		next = from.ResolveReference(next)
+
+		// As the platform does: a 303, or a 301 or 302 to a POST, becomes a GET.
+		method, _ := def["method"].(string)
+		method = strings.ToUpper(method)
+		if "" == method {
+			method = "GET"
+		}
+		toget := "POST" == method && 307 != status && 308 != status
+		if 303 == status {
+			toget = "HEAD" != method && "GET" != method
+		}
+		cross := originOf(from) != originOf(next)
+		body := def["body"]
+		if toget {
+			body = nil
+		}
+
+		if toget && 303 != status && carriesFile(ctx) {
+			return refuse("it would send the request again without its file")
+		}
+
+		transfer := transferOf(ctx, def)
+		if nil == transfer && nil != body && carriesFile(ctx) {
+			transfer = &core.Transfer{Direction: "write"}
+		}
+		if nil != transfer {
+			if cross {
+				registerCapability(ctx, next)
+			}
+			spent := false
+			if nil != body {
+				body, spent = resendBody(def)
+			}
+			why := hopRefusal(ctx, transfer, def, from, next)
+			if "" == why && spent {
+				why = "its body, a stream, cannot be sent again"
+			}
+			if "" != why {
+				return refuse(why)
+			}
+		} else if _, streamed := body.(io.Reader); nil != body && (cross || streamed) {
+			return res, nil
+		}
+
+		headers := map[string]any{}
+		given, _ := def["headers"].(map[string]any)
+		for name, value := range given {
+			dropped := (toget && strings.HasPrefix(strings.ToLower(name), "content-")) ||
+				(cross && isCredential(ctx, name, fmt.Sprint(value)))
+			if !dropped {
+				headers[name] = value
+			}
+		}
+
+		nextdef := map[string]any{}
+		for k, v := range def {
+			nextdef[k] = v
+		}
+		nextdef["method"] = method
+		if toget {
+			nextdef["method"] = "GET"
+		}
+		nextdef["headers"] = headers
+		if nil == body {
+			delete(nextdef, "body")
+			delete(nextdef, "reopen")
+		} else {
+			nextdef["body"] = body
+		}
+
+		if refused := GetOnlyRefusal(next.String(), nextdef["method"].(string)); nil != refused {
+			cancelBody(res)
+			return nil, refused
+		}
+
+		// As followRedirect: a hop is signed afresh while the chain is on its first origin.
+		left = left || cross
+		if !left && nil != ctx.Client && nil != ctx.Client.Signer {
+			signed, serr := ctx.Client.Signer(ctx, next.String(), nextdef)
+			if nil != serr {
+				cancelBody(res)
+				return nil, serr
+			}
+			nextdef = signed
+		}
+
+		cancelBody(res)
+		current = next.String()
+		def = nextdef
+	}
+}
+
+func originText(text string) string {
+	parsed, err := url.Parse(text)
+	if nil != err {
+		return ""
+	}
+	return originOf(parsed)
+}
+
+// The body for another attempt: a stream only from its reopen, never a
+// stream read twice and never one buffered to make it re-sendable.
+func resendBody(def map[string]any) (any, bool) {
+	if _, streamed := def["body"].(io.Reader); !streamed {
+		return def["body"], false
+	}
+	if reopen, ok := def["reopen"].(func() io.Reader); ok {
+		return reopen(), false
+	}
+	return nil, true
+}
+
+// The hop as a fetch definition, signed, and its headers set from the result.
+func signHop(ctx *core.Context, req *http.Request) error {
+	headers := map[string]any{}
+	for name, values := range req.Header {
+		headers[name] = strings.Join(values, ", ")
+	}
+	hopdef := map[string]any{"method": req.Method, "headers": headers}
+	if nil != req.Body && http.NoBody != req.Body {
+		body, err := io.ReadAll(req.Body)
+		req.Body.Close()
+		if nil != err {
+			return err
+		}
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		hopdef["body"] = string(body)
+	}
+
+	signed, err := ctx.Client.Signer(ctx, req.URL.String(), hopdef)
+	if nil != err {
+		return err
+	}
+	for name, value := range core.ToMapAny(signed["headers"]) {
+		if text, ok := value.(string); ok {
+			req.Header.Set(name, text)
+		}
+	}
+	return nil
+}
+
+const getOnlyEnv = "VOXGIG_GETONLY_GUARD"
+
+// A GET-only live run refuses any other method before it is sent. The error
+// names the path alone: the query can carry a credential.
+func GetOnlyRefusal(fullurl string, method string) error {
+	method = strings.ToUpper(method)
+	if os.Getenv(getOnlyEnv) != "TRUE" || method == "GET" {
+		return nil
+	}
+	rest := fullurl
+	if i := strings.Index(rest, "://"); i >= 0 {
+		rest = rest[i+3:]
+		rest = rest[strings.IndexAny(rest+"/", "/?#"):]
+	}
+	path := rest[:strings.IndexAny(rest+"?", "?#")]
+	if path == "" {
+		path = "/"
+	}
+	return core.NewDotwaveError("fetch_getonly_block",
+		"[GET-ONLY GUARD] blocked "+method+" "+path, nil)
+}
+
+func defaultHTTPFetch(ctx *core.Context, fullurl string, fetchdef map[string]any) (map[string]any, error) {
+	method, _ := fetchdef["method"].(string)
+	if method == "" {
+		method = "GET"
+	}
+	if err := GetOnlyRefusal(fullurl, method); err != nil {
+		return nil, err
+	}
+
+	var bodyReader io.Reader
+	switch body := fetchdef["body"].(type) {
+	case string:
+		if body != "" {
+			bodyReader = strings.NewReader(body)
+		}
+	case []byte:
+		bodyReader = bytes.NewReader(body)
+	case io.Reader:
+		bodyReader = body
+	}
+
+	signal, _ := fetchdef["signal"].(context.Context)
+	if signal == nil && nil != ctx && nil != ctx.Ctrl {
+		signal = ctx.Ctrl.Signal
+	}
+	if signal == nil {
+		signal = context.Background()
+	}
+	req, err := http.NewRequestWithContext(signal, method, fullurl, bodyReader)
+	if err != nil {
+		return nil, err
+	}
+	// A stream is sent again on a hop only from a fresh body, never buffered.
+	// Under a manual redirect the SDK's hop loop sends it again itself.
+	if reopen, ok := fetchdef["reopen"].(func() io.Reader); ok && "manual" != fetchdef["redirect"] {
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(reopen()), nil }
+	}
+	// A streamed body is sent with its declared length, else chunked.
+	if _, streamed := fetchdef["body"].(io.Reader); streamed {
+		if headers, ok := fetchdef["headers"].(map[string]any); ok {
+			for k, v := range headers {
+				if n, perr := strconv.ParseInt(fmt.Sprint(v), 10, 64); strings.EqualFold(k, "content-length") && nil == perr {
+					req.ContentLength = n
+				}
+			}
+		}
+	}
+
+	hasUA := false
+	if headers, ok := fetchdef["headers"].(map[string]any); ok {
+		for k, v := range headers {
+			if sv, ok := v.(string); ok {
+				if strings.EqualFold(k, "user-agent") {
+					hasUA = true
+				}
+				req.Header.Set(k, sv)
+			}
+		}
+	}
+	// Default User-Agent — Go's net/http defaults to "Go-http-client/1.1"
+	// which some CDNs block. Use the project's agent (main.kit.http.useragent,
+	// browser-shaped by default) unless the caller already set one, and record
+	// it with the headers the request sent.
+	if !hasUA {
+		agent := "Mozilla/5.0 (compatible; DotwaveSDK/1.0)"
+		req.Header.Set("User-Agent", agent)
+		if headers, ok := fetchdef["headers"].(map[string]any); ok {
+			headers["user-agent"] = agent
+		}
+	}
+
+	client, err := clientFor(ctx, fetchdef)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		if nil != signal.Err() {
+			return nil, abortError(ctx)
+		}
+		return nil, err
+	}
+
+	headers := map[string]any{}
+	for k, vals := range resp.Header {
+		if len(vals) == 1 {
+			headers[strings.ToLower(k)] = vals[0]
+		} else {
+			headers[strings.ToLower(k)] = strings.Join(vals, ", ")
+		}
+	}
+
+	statusText := resp.Status
+	if idx := strings.Index(statusText, " "); idx >= 0 {
+		statusText = statusText[idx+1:]
+	}
+
+	// An error answer to a file point is read to errorBodyMax; the rest is
+	// never read.
+	if ctx != nil && true == vs.GetPath(ctx.Point, []any{"response", "binary"}) &&
+		400 <= resp.StatusCode {
+		head, _ := io.ReadAll(io.LimitReader(resp.Body, errorBodyMax))
+		resp.Body.Close()
+		return map[string]any{
+			"status":     resp.StatusCode,
+			"statusText": statusText,
+			"headers":    headers,
+			"stream":     bytes.NewReader(head),
+		}, nil
+	}
+
+	// A raw success body is left unread: the raw codec reads it to maxBuffer.
+	if ctx != nil && "raw" == vs.GetPath(ctx.Point, []any{"response", "kind"}) &&
+		resp.StatusCode < 400 {
+		body, err := decodeReader(resp.Body, resp.Header.Get("Content-Encoding"))
+		if err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+		return map[string]any{
+			"status":     resp.StatusCode,
+			"statusText": statusText,
+			"headers":    headers,
+			"body":       body,
+		}, nil
+	}
+
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	bodyBytes, err = decodeBody(bodyBytes, resp.Header.Get("Content-Encoding"))
+	if err != nil {
+		return nil, err
+	}
+
+	var jsonBody any
+	unreadable := false
+	if len(bytes.TrimSpace(bodyBytes)) > 0 {
+		unreadable = json.Unmarshal(bodyBytes, &jsonBody) != nil
+	}
+
+	return map[string]any{
+		"status":     resp.StatusCode,
+		"statusText": statusText,
+		"headers":    headers,
+		"json":       (func() any)(func() any { return jsonBody }),
+		"body":       string(bodyBytes),
+		"unreadable": unreadable,
+	}, nil
+}
+
+// A body net/http left encoded: it decodes gzip only when it asked for gzip
+// itself, and deflate never. Deflate is zlib-wrapped, or raw
+// as some servers send it.
+func decodeBody(body []byte, encoding string) ([]byte, error) {
+	encoding = strings.ToLower(strings.TrimSpace(encoding))
+	if len(body) == 0 {
+		return body, nil
+	}
+	var reader io.Reader
+	switch encoding {
+	case "gzip", "x-gzip":
+		zr, err := gzip.NewReader(bytes.NewReader(body))
+		if err != nil {
+			return nil, fmt.Errorf("response body is not valid %s data: %w", encoding, err)
+		}
+		reader = zr
+	case "deflate":
+		if zr, err := zlib.NewReader(bytes.NewReader(body)); err == nil {
+			reader = zr
+		} else {
+			reader = flate.NewReader(bytes.NewReader(body))
+		}
+	default:
+		return body, nil
+	}
+	out, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, fmt.Errorf("response body is not valid %s data: %w", encoding, err)
+	}
+	return out, nil
+}
+
+type readCloser struct {
+	io.Reader
+	io.Closer
+}
+
+// The decoding counterpart of decodeBody, over a body still to be read.
+func decodeReader(body io.ReadCloser, encoding string) (io.ReadCloser, error) {
+	switch strings.ToLower(strings.TrimSpace(encoding)) {
+	case "gzip", "x-gzip":
+		zr, err := gzip.NewReader(body)
+		if err != nil {
+			return nil, fmt.Errorf("response body is not valid %s data: %w", encoding, err)
+		}
+		return readCloser{zr, body}, nil
+	case "deflate":
+		buffered := bufio.NewReader(body)
+		if head, err := buffered.Peek(2); err == nil && 0x78 == head[0] &&
+			0 == (uint16(head[0])<<8|uint16(head[1]))%31 {
+			zr, err := zlib.NewReader(buffered)
+			if err != nil {
+				return nil, fmt.Errorf("response body is not valid %s data: %w", encoding, err)
+			}
+			return readCloser{zr, body}, nil
+		}
+		return readCloser{flate.NewReader(buffered), body}, nil
+	}
+	return body, nil
+}
+
+// A request its caller's context cancelled.
+func abortError(ctx *core.Context) error {
+	return ctx.MakeError("request_aborted", "request: aborted by the caller's context")
+}
+
+// Fetcher is the SDK's own transport, for a feature that must send beneath
+// the wrappers installed over it.
+func Fetcher(ctx *core.Context, fullurl string, fetchdef map[string]any) (any, error) {
+	return fetcherUtil(ctx, fullurl, fetchdef)
+}
+
+func fetcherUtil(ctx *core.Context, fullurl string, fetchdef map[string]any) (any, error) {
+	if ctx.Client.Mode != "live" {
+		return nil, ctx.MakeError("fetch_mode_block",
+			"Request blocked by mode: \""+ctx.Client.Mode+
+				"\" (URL was: \""+fullurl+"\")")
+	}
+
+	options := ctx.Client.OptionsMap()
+	if vs.GetPath(options, []any{"feature", "test", "active"}) == true {
+		return nil, ctx.MakeError("fetch_test_block",
+			"Request blocked as test feature is active"+
+				" (URL was: \""+fullurl+"\")")
+	}
+
+	sysFetch := vs.GetPath(options, []any{"system", "fetch"})
+
+	fetch := func(target string, def map[string]any) (any, error) {
+		if sysFetch == nil {
+			return defaultHTTPFetch(ctx, target, def)
+		}
+		if fetchFunc, ok := sysFetch.(func(string, map[string]any) (map[string]any, error)); ok {
+			return fetchFunc(target, def)
+		}
+		return nil, ctx.MakeError("fetch_invalid", "system.fetch is not a valid function")
+	}
+
+	// A transfer, or a request carrying a file, is held to the hop rule
+	// whatever fetch sends it; a supplied fetch is asked not to follow.
+	redirect, _ := fetchdef["redirect"].(string)
+	follows := governed(ctx, fetchdef) && ("" == redirect || "follow" == redirect)
+	send := func(def map[string]any) (any, error) {
+		if follows {
+			return followRedirects(ctx, fetch, fullurl, def)
+		}
+		return fetch(fullurl, def)
+	}
+
+	if nil == transferOf(ctx, fetchdef) {
+		return send(fetchdef)
+	}
+	return timedTransfer(ctx, fetchdef, send)
+}

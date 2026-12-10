@@ -1,0 +1,15 @@
+$kind: http-request
+id: "0d390224-59a7-5a92-8d92-d856ff87c321"
+description: |-
+  The `llm` action of **usage**, a route of its `load` operation.
+
+  SDK: `client.Usage().load({ $action: "llm" })`
+url: "{{base}}/v1/usage/llm"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: since
+    value: ""
+    disabled: true
+order: 3000

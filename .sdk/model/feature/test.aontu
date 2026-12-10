@@ -1,0 +1,49 @@
+
+main: kit: feature: test: {
+
+  name: key()
+  title: "Test transport"
+  description: "In-memory mock transport for testing without a live server"
+  version: '0.0.1'
+  active: true
+  base: 'node_modules/@voxgig/sdkgen/project/.sdk'
+  package: '@voxgig/sdkgen'
+  transport: 'base'
+
+  config: {
+    # Test mode is off until a client activates it
+    options: active: *false | boolean
+  }
+
+  hook: {
+    PostConstruct: active: true
+    PostConstructEntity: active: true
+    SetData: active: true
+    GetData: active: true
+    SetMatch: active: true
+    GetMatch: active: true
+
+    PrePoint: active: true
+    PreSpec: active: true
+    PreRequest: active: true
+    PreResponse: active: true
+    PreResult: active: true
+  }
+}
+
+
+main: kit: feature: test: config: optspec: {
+  # seeded records, keyed by entity name
+  entity: '`$MAP`'
+  # netsim-shaped conditions for the mock transport
+  net: '`$MAP`'
+  # seeded slot bytes, keyed by entity name, record id and slot name
+  binary: '`$MAP`'
+}
+
+
+main: kit: feature: test: option: {
+  entity: desc: 'Seed data, keyed by entity name and then by id.'
+  net: desc: 'A network simulation, with the options of `netsim`.'
+  binary: desc: 'Seed bytes for binary slots, keyed by entity name, then id, then slot name.'
+}

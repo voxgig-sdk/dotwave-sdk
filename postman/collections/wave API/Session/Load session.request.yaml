@@ -1,0 +1,15 @@
+$kind: http-request
+id: "705c22a0-9604-52f1-a800-27dcd12019ce"
+description: |-
+  The `load` operation of **session**.
+
+  SDK: `client.Session().load({ id: "example_id" })`
+url: "{{base}}/v1/sessions/:session_id"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: session_id
+    value: "{{session_id}}"
+    description: The session this request addresses.
+order: 2000

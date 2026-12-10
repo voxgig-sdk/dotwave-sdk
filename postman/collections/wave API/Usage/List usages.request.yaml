@@ -1,0 +1,31 @@
+$kind: http-request
+id: "8960f150-f618-59c9-9410-2f947d4a519d"
+description: |-
+  The `list` operation of **usage**.
+
+  SDK: `client.Usage().list()`
+url: "{{base}}/v1/usage"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: from
+    value: ""
+    disabled: true
+  - key: group_by
+    value: day
+    disabled: true
+  - key: to
+    value: ""
+    disabled: true
+scripts:
+  - type: afterResponse
+    code: |-
+      const body = (() => { try { return pm.response.json() } catch (e) { return null } })()
+      const at = (rec, path) => path.split(".").reduce((n, k) => null == n ? n : n[k], rec)
+      const rec = (body?.["data"] || [])[0]
+      if (pm.response.code < 300 && null != rec) {
+        if (null != at(rec, "id") && !pm.collectionVariables.get("usage_id")) pm.collectionVariables.set("usage_id", String(at(rec, "id")))
+      }
+    language: text/javascript
+order: 1000

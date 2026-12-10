@@ -1,0 +1,50 @@
+{
+  "existing": {
+    "usage": {
+      "USAGE00": {
+        "cost_usd": 30,
+        "key": "s1f",
+        "usage": {},
+        "id": "USAGE00"
+      },
+      "USAGE01": {
+        "cost_usd": 60,
+        "key": "s3d",
+        "usage": {},
+        "id": "USAGE01"
+      },
+      "USAGE02": {
+        "cost_usd": 90,
+        "key": "s5b",
+        "usage": {},
+        "id": "USAGE02"
+      }
+    }
+  },
+  "new": {
+    "usage": {
+      "usage_ref01": {
+        "cost_usd": 120,
+        "key": "s79",
+        "usage": {}
+      }
+    }
+  },
+  "requests": {
+    "GET /v1/usage": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    },
+    "GET /v1/usage/export": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    },
+    "GET /v1/usage/llm": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

@@ -1,0 +1,1577 @@
+# Dotwave SDK feature tests
+#
+# Behavioural + coverage tests for the enterprise features shipped with
+# this SDK. Each block runs only when its feature is present (see
+# has_feature), driving the real generated feature class through the
+# offline harness pipeline against a simulated network.
+
+import json
+import re
+import time
+
+import pytest
+
+from test.feature_harness import (
+    clean_config,
+    has_feature,
+    make_client,
+    make_clock,
+    make_response,
+    recording_server,
+)
+
+
+def test_at_least_the_test_feature_is_present():
+    assert has_feature("test") is True
+
+
+# --- netsim -----------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("netsim"), reason="netsim not in this SDK")
+class TestNetsimFeature:
+
+    def test_fixed_latency_then_delegate(self):
+        clock = make_clock()
+        h = make_client([{"name": "netsim",
+                          "options": {"latency": 250, "sleep": clock.sleep}}])
+        res = h.op(op="load", ctrl={"explain": {}})
+        assert res["ok"] is True
+        assert clock.time == 250
+        assert h.client._netsim["calls"] == 1
+
+    def test_ranged_latency_samples_within_min_max(self):
+        clock = make_clock()
+        h = make_client([{"name": "netsim",
+                          "options": {"latency": {"min": 100, "max": 300},
+                                      "seed": 7, "sleep": clock.sleep}}])
+        h.op(op="load")
+        assert 100 <= clock.time < 300
+
+    def test_equal_min_max_latency_is_exact(self):
+        clock = make_clock()
+        h = make_client([{"name": "netsim",
+                          "options": {"latency": {"min": 50, "max": 50},
+                                      "sleep": clock.sleep}}])
+        h.op(op="load")
+        assert clock.time == 50
+
+    def test_fail_times_returns_a_retryable_status(self):
+        h = make_client([{"name": "netsim",
+                          "options": {"failTimes": 2, "failStatus": 503}}])
+        assert h.op(op="load")["result"].status == 503
+        assert h.op(op="load")["result"].status == 503
+        assert h.op(op="load")["ok"] is True
+
+    def test_fail_every_fails_every_nth_call(self):
+        h = make_client([{"name": "netsim", "options": {"failEvery": 2}}])
+        assert h.op(op="load")["ok"] is True
+        assert h.op(op="load")["ok"] is False
+        assert h.op(op="load")["ok"] is True
+
+    def test_fail_rate_with_a_seed_is_deterministic(self):
+        h = make_client([{"name": "netsim",
+                          "options": {"failRate": 1, "seed": 5}}])
+        assert h.op(op="load")["ok"] is False
+
+    def test_error_times_yields_a_connection_error(self):
+        h = make_client([{"name": "netsim", "options": {"errorTimes": 1}}])
+        assert h.op(op="load")["error"].code == "netsim_conn"
+
+    def test_offline_fails_every_call(self):
+        h = make_client([{"name": "netsim", "options": {"offline": True}}])
+        assert h.op(op="load")["error"].code == "netsim_offline"
+
+    def test_rate_limit_times_returns_429_and_retry_after(self):
+        h = make_client([{"name": "netsim",
+                          "options": {"rateLimitTimes": 1, "retryAfter": 3}}])
+        res = h.op(op="load")
+        assert res["result"].status == 429
+        assert res["result"].headers["retry-after"] == "3"
+
+    def test_inactive_netsim_does_not_wrap(self):
+        h = make_client([{"name": "netsim", "options": {"active": False}}])
+        assert h.op(op="load")["ok"] is True
+        assert getattr(h.client, "_netsim", None) is None
+
+    def test_no_latency_option_delays_nothing(self):
+        h = make_client([{"name": "netsim", "options": {}}])
+        assert h.op(op="load")["ok"] is True
+
+    def test_real_timer_latency_actually_waits(self):
+        h = make_client([{"name": "netsim", "options": {"latency": 15}}])
+        start = time.time()
+        h.op(op="load")
+        assert (time.time() - start) * 1000 >= 8
+
+
+# --- faults inside a body ----------------------------------------------------
+class _FaultCtx:
+    ctrl = None
+
+    def make_error(self, code, msg):
+        from dotwave_sdk.core.error import DotwaveError
+        return DotwaveError(code, msg, self)
+
+
+class _Chunks:
+    def __init__(self):
+        self.parts = [b"abcde", b"fghij"]
+
+    def read(self, size=-1):
+        if not self.parts:
+            return b""
+        part = self.parts[0]
+        n = len(part) if size < 0 else min(size, len(part))
+        self.parts[0] = part[n:]
+        if not self.parts[0]:
+            self.parts.pop(0)
+        return part[:n]
+
+
+def _fault_answer(status=200, body=True):
+    out = {"status": status, "statusText": "OK", "headers": {}}
+    if body:
+        out["body"] = _Chunks()
+    return out
+
+
+def _fault_read(res):
+    body = res.get("stream") or res.get("body")
+    got = b""
+    if body is None:
+        return got, None
+    try:
+        while True:
+            chunk = body.read(3)
+            if not chunk:
+                return got, None
+            got += chunk
+    except Exception as err:
+        return got, err
+
+
+# The wrappers that carry the faults: netsim's, where the SDK has it, and the
+# test feature's net.
+def _fault_wrappers(opts, inner):
+    from types import SimpleNamespace
+    from dotwave_sdk.feature.test_feature import DotwaveTestFeature
+    out = {}
+    if has_feature("netsim"):
+        from dotwave_sdk.feature.netsim_feature import DotwaveNetsimFeature
+        ctx = SimpleNamespace(client=SimpleNamespace(), utility=SimpleNamespace(fetcher=inner))
+        DotwaveNetsimFeature().init(ctx, dict(opts, active=True))
+        out["netsim"] = ctx.utility.fetcher
+    out["test"] = DotwaveTestFeature().make_netsim(opts, inner)
+    return out
+
+
+_MOVING = {"transfer": {"slot": "", "direction": "read"}}
+
+
+@pytest.mark.parametrize("via", [
+    pytest.param("netsim", marks=pytest.mark.skipif(
+        not has_feature("netsim"), reason="netsim not in this SDK")),
+    "test",
+])
+class TestBodyFaults:
+
+    def test_a_cut_ends_the_body_after_n_bytes_k_times(self, via):
+        f = _fault_wrappers({"body": {"cut": {"after": 4, "times": 1}}},
+                            lambda c, u, d: (_fault_answer(), None))[via]
+        res, err = f(_FaultCtx(), "u", _MOVING)
+        assert err is None and res["status"] == 200
+        got, failed = _fault_read(res)
+        assert got == b"abcd" and getattr(failed, "code", None) == "netsim_cut"
+        assert _fault_read(f(_FaultCtx(), "u", _MOVING)[0]) == (b"abcdefghij", None)
+
+    def test_corrupt_flips_the_byte_at_an_offset(self, via):
+        f = _fault_wrappers({"body": {"corrupt": {"at": 6, "times": 2}}},
+                            lambda c, u, d: (_fault_answer(), None))[via]
+        flipped = b"abcdef" + bytes([ord("g") ^ 0xFF]) + b"hij"
+        for want in (flipped, flipped, b"abcdefghij"):
+            assert _fault_read(f(_FaultCtx(), "u", _MOVING)[0]) == (want, None)
+
+    def test_a_stall_waits_through_the_injected_sleep(self, via):
+        slept = []
+        f = _fault_wrappers({"sleep": slept.append,
+                             "body": {"stall": {"after": 3, "ms": 250}}},
+                            lambda c, u, d: (_fault_answer(), None))[via]
+        assert _fault_read(f(_FaultCtx(), "u", _MOVING)[0]) == (b"abcdefghij", None)
+        assert slept == [250]
+
+    def test_a_failure_no_body_or_a_record_request_is_untouched(self, via):
+        for status, body, fetchdef, want in ((404, True, _MOVING, b"abcdefghij"),
+                                             (200, False, _MOVING, b""),
+                                             (200, True, {}, b"abcdefghij")):
+            f = _fault_wrappers({"body": {"cut": {"after": 1}}},
+                                lambda c, u, d, s=status, b=body: (_fault_answer(s, b), None))[via]
+            assert _fault_read(f(_FaultCtx(), "u", fetchdef)[0]) == (want, None)
+            if 200 == status and body:
+                got, failed = _fault_read(f(_FaultCtx(), "u", _MOVING)[0])
+                assert getattr(failed, "code", None) == "netsim_cut", \
+                    "the fault was spent on an answer it does not touch"
+
+    def test_a_negative_times_counts_as_one(self, via):
+        f = _fault_wrappers({"body": {"cut": {"after": 2, "times": -1}}},
+                            lambda c, u, d: (_fault_answer(), None))[via]
+        got, failed = _fault_read(f(_FaultCtx(), "u", _MOVING)[0])
+        assert got == b"ab" and getattr(failed, "code", None) == "netsim_cut"
+
+
+# --- retry ------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("retry"), reason="retry not in this SDK")
+class TestRetryFeature:
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_retries_transient_failures_then_succeeds(self):
+        clock = make_clock()
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 2, "failStatus": 503}},
+            {"name": "retry", "options": {"retries": 3, "minDelay": 10,
+                                          "jitter": False, "sleep": clock.sleep}},
+        ])
+        assert h.op(op="load")["ok"] is True
+        assert h.client._retry["attempts"] == 2
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_gives_up_after_the_budget(self):
+        clock = make_clock()
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 9, "failStatus": 500}},
+            {"name": "retry", "options": {"retries": 2, "minDelay": 1,
+                                          "jitter": False, "sleep": clock.sleep}},
+        ])
+        assert h.op(op="load")["result"].status == 500
+
+    def test_does_not_retry_a_non_retryable_status(self):
+        server, calls = recording_server(lambda _n, _fd: make_response(404))
+        h = make_client([{"name": "retry",
+                          "options": {"retries": 3, "minDelay": 0}}],
+                        server=server)
+        h.op(op="load")
+        assert len(calls) == 1
+
+    def test_retries_a_raised_transport_error_then_reraises(self):
+        clock = make_clock()
+        state = {"n": 0}
+
+        def server(_ctx, _url, _fetchdef):
+            state["n"] += 1
+            raise RuntimeError("boom")
+
+        h = make_client([{"name": "retry",
+                          "options": {"retries": 2, "minDelay": 1,
+                                      "jitter": False, "sleep": clock.sleep}}],
+                        server=server)
+        res = h.op(op="load")
+        assert res["ok"] is False
+        assert state["n"] == 3
+
+    def test_retries_a_transport_error_result(self):
+        state = {"n": 0}
+
+        def server(ctx, _url, _fetchdef):
+            state["n"] += 1
+            if state["n"] < 2:
+                return None, ctx.make_error("conn", "connection lost")
+            return make_response(200, {"ok": True}), None
+
+        h = make_client([{"name": "retry",
+                          "options": {"retries": 3, "minDelay": 0}}],
+                        server=server)
+        assert h.op(op="load")["ok"] is True
+        assert state["n"] == 2
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_honours_a_server_retry_after(self):
+        clock = make_clock()
+        h = make_client([
+            {"name": "netsim", "options": {"rateLimitTimes": 1, "retryAfter": 2}},
+            {"name": "retry", "options": {"retries": 2, "minDelay": 10,
+                                          "maxDelay": 60000, "jitter": False,
+                                          "sleep": clock.sleep}},
+        ])
+        assert h.op(op="load")["ok"] is True
+        assert clock.time == 2000
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_default_jitter_path_still_succeeds(self):
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1}},
+            {"name": "retry", "options": {"retries": 2, "minDelay": 0}},
+        ])
+        assert h.op(op="load")["ok"] is True
+
+    def test_non_numeric_status_is_not_retryable(self):
+        server, calls = recording_server(lambda _n, _fd: {
+            "status": "weird", "json": lambda: {}, "headers": {}})
+        h = make_client([{"name": "retry",
+                          "options": {"retries": 3, "minDelay": 0}}],
+                        server=server)
+        h.op(op="load")
+        assert len(calls) == 1
+
+    def test_inactive_retry_does_not_wrap(self):
+        server, calls = recording_server(lambda _n, _fd: make_response(503))
+        h = make_client([{"name": "retry", "options": {"active": False}}],
+                        server=server)
+        h.op(op="load")
+        assert len(calls) == 1
+
+
+# --- timeout ----------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("timeout"), reason="timeout not in this SDK")
+class TestTimeoutFeature:
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_a_slow_request_times_out(self):
+        clock = make_clock()
+        h = make_client([
+            {"name": "netsim", "options": {"latency": 80, "sleep": clock.sleep}},
+            {"name": "timeout", "options": {"ms": 10, "now": clock.now}},
+        ])
+        res = h.op(op="load")
+        assert res["error"].code == "timeout"
+        assert h.client._timeout["count"] == 1
+
+    def test_a_fast_request_passes_through(self):
+        h = make_client([{"name": "timeout", "options": {"ms": 1000}}])
+        assert h.op(op="load")["ok"] is True
+
+    def test_ms_zero_or_less_disables_the_timeout(self):
+        h = make_client([{"name": "timeout", "options": {"ms": 0}}])
+        assert h.op(op="load")["ok"] is True
+
+    def test_annotates_the_fetch_definition_with_a_timeout(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "timeout", "options": {"ms": 5000}}],
+                        server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"]["timeout"] == 5.0
+
+    def test_inactive_timeout_does_not_wrap(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "timeout", "options": {"active": False}}],
+                        server=server)
+        h.op(op="load")
+        assert "timeout" not in calls[0]["fetchdef"]
+
+
+# --- ratelimit ----------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("ratelimit"),
+                    reason="ratelimit not in this SDK")
+class TestRatelimitFeature:
+
+    def test_throttles_once_the_burst_is_spent(self):
+        clock = make_clock()
+        h = make_client([{"name": "ratelimit",
+                          "options": {"rate": 1, "burst": 2,
+                                      "now": clock.now, "sleep": clock.sleep}}])
+        h.op(op="load")
+        h.op(op="load")
+        h.op(op="load")
+        assert h.client._ratelimit["throttled"] == 1
+        assert clock.time > 0
+
+    def test_burst_defaults_to_rate_and_refills_over_time(self):
+        clock = make_clock()
+        h = make_client([{"name": "ratelimit",
+                          "options": {"rate": 2,
+                                      "now": clock.now, "sleep": clock.sleep}}])
+        h.op(op="load")
+        h.op(op="load")
+        clock.advance(1000)  # refill
+        h.op(op="load")
+        track = getattr(h.client, "_ratelimit", None)
+        assert (0 if track is None else track["throttled"]) == 0
+
+    def test_inactive_ratelimit_does_not_wrap(self):
+        h = make_client([{"name": "ratelimit", "options": {"active": False}}])
+        assert h.op(op="load")["ok"] is True
+        assert getattr(h.client, "_ratelimit", None) is None
+
+
+# --- cache --------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("cache"), reason="cache not in this SDK")
+class TestCacheFeature:
+
+    def test_serves_a_repeated_read_from_cache(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache", "options": {"ttl": 10000}}],
+                        server=server)
+        a = h.op(op="load", path="/w/1")
+        b = h.op(op="load", path="/w/1")
+        assert len(calls) == 1
+        assert a["data"] == b["data"]
+        assert h.client._cache["hit"] == 1
+
+    def test_does_not_cache_non_get(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache"}], server=server)
+        h.op(op="create", path="/w")
+        h.op(op="create", path="/w")
+        assert len(calls) == 2
+
+    def test_does_not_cache_a_non_2xx(self):
+        server, calls = recording_server(lambda _n, _fd: make_response(500))
+        h = make_client([{"name": "cache"}], server=server)
+        h.op(op="load", path="/w")
+        h.op(op="load", path="/w")
+        assert len(calls) == 2
+        assert h.client._cache["bypass"] == 2
+
+    def test_refetches_after_the_ttl(self):
+        clock = make_clock()
+        server, calls = recording_server()
+        h = make_client([{"name": "cache",
+                          "options": {"ttl": 1000, "now": clock.now}}],
+                        server=server)
+        h.op(op="load", path="/w")
+        clock.advance(1500)
+        h.op(op="load", path="/w")
+        assert len(calls) == 2
+
+    def test_evicts_the_oldest_entry_past_max(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache",
+                          "options": {"ttl": 10000, "max": 1}}],
+                        server=server)
+        h.op(op="load", path="/a")
+        h.op(op="load", path="/b")  # evicts /a
+        h.op(op="load", path="/a")  # miss again
+        assert len(calls) == 3
+
+    def test_replayed_body_is_rereadable(self):
+        server, calls = recording_server(
+            lambda _n, _fd: make_response(200, {"v": 1}))
+        h = make_client([{"name": "cache", "options": {"ttl": 10000}}],
+                        server=server)
+        res = h.op(op="load", path="/w")
+        json_func = res["ctx"].response["json"]
+        assert json_func() == {"v": 1}
+        assert json_func() == {"v": 1}
+
+    def test_a_body_that_declares_another_type_than_json_passes_by_unread(self):
+        sent = []
+
+        def reply(_n, _fd):
+            res = make_response(200, None, {"content-type": "audio/wav"})
+            res["body"] = b"RIFF"
+            sent.append(res)
+            return res
+
+        server, calls = recording_server(reply)
+        h = make_client([{"name": "cache"}], server=server)
+        a = h.op(op="load", path="/w/1/audio")
+        b = h.op(op="load", path="/w/1/audio")
+        assert len(calls) == 2, "the body was stored"
+        assert a["ctx"].response is sent[0], "the cache handed on a copy it had read"
+        assert b["ctx"].response is sent[1]
+        assert h.client._cache["bypass"] == 2
+
+    def test_keys_on_the_request_headers(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache", "options": {"ttl": 10000}}],
+                        server=server)
+        h.op(op="load", path="/w/1", headers={"x-tenant": "tenant-a"})
+        h.op(op="load", path="/w/1", headers={"X-Tenant": "tenant-b"})
+        assert len(calls) == 2
+        h.op(op="load", path="/w/1", headers={"x-tenant": "tenant-b"})
+        assert len(calls) == 2
+        cache = [f for f in h.client.features if f.name == "cache"][0]
+        assert "tenant-" not in "\n".join(cache.store.keys())
+
+    def test_a_write_drops_its_collection(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache", "options": {"ttl": 10000}}],
+                        server=server)
+        paths = ["/w/1", "/w", "/w/1/part", "/other/1", "/w/2"]
+        for path in paths:
+            h.op(op="load", path=path)
+        h.op(op="update", method="PUT", path="/w/1")
+        for path in paths:
+            h.op(op="load", path=path)
+        assert len(calls) == 9
+        assert h.client._cache["hit"] == 2
+
+    def test_cache_control_prevents_storing(self):
+        for control in ["no-store", "private", "No-Cache", "max-age=60, private"]:
+            server, calls = recording_server(
+                lambda _n, _fd: make_response(200, {"ok": True}, {"Cache-Control": control}))
+            h = make_client([{"name": "cache", "options": {"ttl": 10000}}],
+                            server=server)
+            h.op(op="load", path="/w")
+            h.op(op="load", path="/w")
+            assert len(calls) == 2, control
+
+    def test_max_age_caps_the_ttl(self):
+        clock = make_clock()
+        server, calls = recording_server(
+            lambda _n, _fd: make_response(200, {"ok": True}, {"cache-control": "max-age=1"}))
+        h = make_client([{"name": "cache",
+                          "options": {"ttl": 10000, "now": clock.now}}],
+                        server=server)
+        h.op(op="load", path="/w")
+        clock.advance(500)
+        h.op(op="load", path="/w")
+        assert len(calls) == 1
+        clock.advance(600)
+        h.op(op="load", path="/w")
+        assert len(calls) == 2
+
+    def test_inactive_cache_does_not_wrap(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "cache", "options": {"active": False}}],
+                        server=server)
+        h.op(op="load", path="/x")
+        h.op(op="load", path="/x")
+        assert len(calls) == 2
+
+
+# --- idempotency ----------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("idempotency"),
+                    reason="idempotency not in this SDK")
+class TestIdempotencyFeature:
+
+    def test_adds_a_key_to_mutating_ops(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency"}], server=server)
+        h.op(op="create", path="/w")
+        assert calls[0]["fetchdef"]["headers"].get("Idempotency-Key") is not None
+
+    def test_adds_a_key_based_on_http_method(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency"}], server=server)
+        h.op(op="act", method="PUT", path="/w")
+        assert calls[0]["fetchdef"]["headers"].get("Idempotency-Key") is not None
+
+    def test_leaves_reads_untouched(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency"}], server=server)
+        h.op(op="load", path="/w/1")
+        assert calls[0]["fetchdef"]["headers"].get("Idempotency-Key") is None
+
+    def test_preserves_a_caller_key_and_honours_a_custom_header(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency",
+                          "options": {"header": "X-Idem"}}], server=server)
+        h.op(op="create", path="/w", headers={"X-Idem": "caller-1"})
+        assert calls[0]["fetchdef"]["headers"]["X-Idem"] == "caller-1"
+
+    def test_injectable_keygen_and_stat_tracking(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency",
+                          "options": {"keygen": lambda: "fixed-key"}}],
+                        server=server)
+        h.op(op="create", path="/w")
+        assert calls[0]["fetchdef"]["headers"]["Idempotency-Key"] == "fixed-key"
+        assert h.client._idempotency["issued"] == 1
+        assert h.client._idempotency["last"] == "fixed-key"
+
+    def test_default_key_generation_is_hex(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency"}], server=server)
+        h.op(op="create", path="/w")
+        assert re.match(r"^[0-9a-f]+$",
+                        calls[0]["fetchdef"]["headers"]["Idempotency-Key"])
+
+    def test_inactive_idempotency_is_a_no_op(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "idempotency", "options": {"active": False}}],
+                        server=server)
+        h.op(op="create", path="/w")
+        assert calls[0]["fetchdef"]["headers"].get("Idempotency-Key") is None
+
+
+# --- rbac ---------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+class TestRbacFeature:
+
+    def test_denies_before_any_call(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "rbac",
+                          "options": {"rules": {"widget.remove": "admin"},
+                                      "permissions": []}}], server=server)
+        res = h.op(op="remove", path="/w/1")
+        assert res["error"].code == "rbac_denied"
+        assert len(calls) == 0
+        assert h.client._rbac["denied"] == 1
+
+    def test_allows_a_held_permission(self):
+        h = make_client([{"name": "rbac",
+                          "options": {"rules": {"widget.remove": "admin"},
+                                      "permissions": ["admin"]}}])
+        assert h.op(op="remove", path="/w/1")["ok"] is True
+        assert h.client._rbac["allowed"] == 1
+
+    def test_rule_by_op_name_and_wildcard_grant(self):
+        h = make_client([{"name": "rbac",
+                          "options": {"rules": {"load": "read"},
+                                      "permissions": ["*"]}}])
+        assert h.op(op="load")["ok"] is True
+
+    def test_no_rule_allows_by_default_and_deny_true_blocks(self):
+        allow = make_client([{"name": "rbac", "options": {"permissions": []}}])
+        assert allow.op(op="load")["ok"] is True
+        deny = make_client([{"name": "rbac",
+                             "options": {"deny": True, "permissions": []}}])
+        assert deny.op(op="load")["error"].code == "rbac_denied"
+
+    def test_inactive_rbac_is_a_no_op(self):
+        h = make_client([{"name": "rbac",
+                          "options": {"active": False, "deny": True,
+                                      "permissions": []}}])
+        assert h.op(op="load")["ok"] is True
+
+
+# --- metrics --------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+class TestMetricsFeature:
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_counts_ok_and_err_per_op(self):
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1, "failStatus": 500}},
+            {"name": "metrics", "options": {}},
+        ])
+        h.op(op="load")
+        h.op(op="load")
+        h.op(op="list")
+        metrics = h.client._metrics
+        assert metrics["total"]["count"] == 3
+        assert metrics["total"]["ok"] == 2
+        assert metrics["total"]["err"] == 1
+        assert metrics["ops"]["widget.load"]["count"] == 2
+
+    def test_sink_gets_the_counters_once_per_operation(self):
+        seen = []
+        h = make_client([{"name": "metrics", "options": {"sink": seen.append}}])
+        h.op(op="load")
+        h.op(op="list")
+        assert [m["total"]["count"] for m in seen] == [1, 2]
+        assert seen[1]["ops"]["widget.list"]["count"] == 1
+
+    def test_injected_clock_records_duration(self):
+        clock = make_clock()
+
+        def server(_ctx, _url, _fetchdef):
+            clock.advance(25)
+            return make_response(200, {"ok": True}), None
+
+        h = make_client([{"name": "metrics", "options": {"now": clock.now}}],
+                        server=server)
+        h.op(op="load")
+        assert h.client._metrics["total"]["totalMs"] == 25
+        assert h.client._metrics["total"]["maxMs"] == 25
+
+    def test_inactive_metrics_records_nothing(self):
+        h = make_client([{"name": "metrics", "options": {"active": False}}])
+        h.op(op="load")
+        assert h.client._metrics["total"]["count"] == 0
+
+
+# --- sensitive names --------------------------------------------------------------
+# clean masks a value by the name of its field, and an operation or an actor is
+# no field: a name holding a sensitive word reaches the sink in full.
+class TestSensitiveNames:
+
+    @pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+    def test_metrics_the_sink_gets_the_counters_of_each_such_operation(self):
+        seen = []
+        h = make_client([{"name": "metrics", "options": {"sink": seen.append}}])
+        h.op(entity="api_key_scope", op="list")
+        h.op(entity="token", op="load")
+        assert len(seen) == 2
+        assert seen[1]["ops"]["api_key_scope.list"]["count"] == 1
+        assert seen[1]["ops"]["token.load"]["count"] == 1
+        assert seen[1]["total"]["count"] == 2
+
+    @pytest.mark.skipif(not has_feature("cost"), reason="cost not in this SDK")
+    def test_cost_the_sink_gets_each_such_actor_and_operation(self):
+        sink = []
+        h = make_client([{"name": "cost", "options": {"unit": 1, "sink": sink.append}}])
+        h.op(entity="api_key_scope", op="list", ctrl={"actor": "token-bot"})
+        assert sink[0]["entity"] == "api_key_scope"
+        assert sink[0]["actor"] == "token-bot"
+        assert h.client._cost["ops"]["api_key_scope.list"] == {"calls": 1, "amount": 1}
+        assert h.client._cost["actors"]["token-bot"] == {"calls": 1, "amount": 1}
+
+
+# --- telemetry --------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("telemetry"),
+                    reason="telemetry not in this SDK")
+class TestTelemetryFeature:
+
+    def test_opens_spans_and_propagates_trace_headers(self):
+        server, calls = recording_server()
+        spans = []
+        h = make_client([{"name": "telemetry",
+                          "options": {"exporter": spans.append}}],
+                        server=server)
+        res = h.op(op="load")
+        assert res["ok"] is True
+        assert len(h.client._telemetry["spans"]) == 1
+        assert len(spans) == 1
+        sent = calls[0]["fetchdef"]["headers"]
+        assert sent["X-Trace-Id"] == h.client._telemetry["spans"][0]["traceId"]
+        assert re.match(r"^00-.+-.+-01$", sent["traceparent"])
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_records_a_failed_span_on_error(self):
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1, "failStatus": 500}},
+            {"name": "telemetry", "options": {}},
+        ])
+        h.op(op="load")
+        assert h.client._telemetry["spans"][0]["ok"] is False
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_closes_each_span_exactly_once(self):
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1, "failStatus": 500}},
+            {"name": "telemetry", "options": {}},
+        ])
+        h.op(op="load")
+        assert len(h.client._telemetry["spans"]) == 1
+        assert h.client._telemetry["active"] == 0
+
+    def test_injected_idgen_and_clock(self):
+        h = make_client([{"name": "telemetry",
+                          "options": {"idgen": lambda kind: kind + "-X",
+                                      "now": lambda: 5}}])
+        h.op(op="load")
+        span = h.client._telemetry["spans"][0]
+        assert span["traceId"] == "trace-X"
+        assert span["durationMs"] == 0
+
+    def test_default_id_generation_and_no_exporter(self):
+        h = make_client([{"name": "telemetry"}])
+        h.op(op="load")
+        span = h.client._telemetry["spans"][0]
+        assert re.fullmatch(r"[0-9a-f]{32}", span["traceId"]) and span["traceId"].strip("0")
+        assert re.fullmatch(r"[0-9a-f]{16}", span["spanId"]) and span["spanId"].strip("0")
+
+    def test_inactive_telemetry_records_nothing(self):
+        h = make_client([{"name": "telemetry", "options": {"active": False}}])
+        h.op(op="load")
+        assert len(h.client._telemetry["spans"]) == 0
+
+
+# --- debug ---------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("debug"), reason="debug not in this SDK")
+class TestDebugFeature:
+
+    def test_captures_a_redacted_trace_and_honours_on_entry_and_max(self):
+        seen = []
+        h = make_client([{"name": "debug",
+                          "options": {"max": 1, "onEntry": seen.append}}])
+        h.op(op="load", headers={"authorization": "Bearer secret"})
+        h.op(op="list")
+        entries = h.client._debug["entries"]
+        assert len(entries) == 1  # ring buffer capped at max
+        assert len(seen) == 2
+        assert seen[0]["headers"]["authorization"] == "[redacted]"
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_captures_failures(self):
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1, "failStatus": 500}},
+            {"name": "debug", "options": {}},
+        ])
+        h.op(op="load")
+        assert h.client._debug["entries"][0]["ok"] is False
+        assert h.client._debug["entries"][0]["status"] == 500
+
+    def test_injected_clock_and_custom_redact(self):
+        h = make_client([{"name": "debug",
+                          "options": {"now": lambda: 7,
+                                      "redact": ["x-secret"]}}])
+        h.op(op="load", headers={"x-secret": "hide", "x-ok": "show"})
+        entry = h.client._debug["entries"][0]
+        assert entry["headers"]["x-secret"] == "[redacted]"
+        assert entry["headers"]["x-ok"] == "show"
+        assert entry["durationMs"] == 0
+
+    def test_inactive_debug_records_nothing(self):
+        h = make_client([{"name": "debug", "options": {"active": False}}])
+        h.op(op="load")
+        assert len(h.client._debug["entries"]) == 0
+
+    def test_trace_off_by_default_and_on_records_context_spec_fetchdef(self):
+        off = make_client([{"name": "debug"}])
+        off.op(op="load")
+        assert "trace" not in off.client._debug["entries"][0]
+
+        h = make_client([{"name": "debug", "options": {"trace": True}}])
+        h.op(op="create", reqdata={"name": "w1"}, query={"q": "x"},
+             body={"name": "w1"},
+             headers={"authorization": "Bearer secret", "x-plain": "kept"})
+        trace = h.client._debug["entries"][0]["trace"]
+        assert trace["context"]["op"] == "create"
+        assert trace["context"]["reqdata"] == ["name"]
+        assert trace["spec"]["method"] == "POST"
+        assert trace["spec"]["query"] == {"q": "x"}
+        assert trace["spec"]["body"] == {"name": "w1"}
+        assert trace["spec"]["headers"]["authorization"] == "[redacted]"
+        assert trace["fetchdef"]["method"] == "POST"
+        assert "q=x" in trace["fetchdef"]["url"]
+        assert trace["fetchdef"]["headers"]["x-plain"] == "kept"
+
+    def test_trace_keeps_the_body_size_never_a_sensitive_field(self):
+        field = "CANARY-PW-j4k8m2n6p0"
+        seen = []
+        server, calls = recording_server()
+        h = make_client([{"name": "debug",
+                          "options": {"trace": True, "onEntry": seen.append}}],
+                        server=server)
+        data = {"name": "w1", "password": field}
+        h.op(op="create", reqdata=data, body=data)
+        sent = calls[0]["fetchdef"]["body"]
+        assert isinstance(sent, str) and field in sent
+        for out in [h.client._debug["entries"], *seen]:
+            assert field not in json.dumps(out, default=str)
+        fetchdef = h.client._debug["entries"][0]["trace"]["fetchdef"]
+        assert fetchdef["bodySize"] == len(sent)
+        assert "body" not in fetchdef
+
+
+# --- audit ---------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("audit"), reason="audit not in this SDK")
+class TestAuditFeature:
+
+    # Drives netsim as the simulated network: runnable only when this
+    # SDK was generated with it (the harness skips absent features).
+    @pytest.mark.skipif(not has_feature("netsim"),
+                        reason="netsim not in this SDK")
+    def test_one_record_per_op_with_sink_and_actor(self):
+        sink = []
+        h = make_client([
+            {"name": "netsim", "options": {"failTimes": 1, "failStatus": 500}},
+            {"name": "audit", "options": {"actor": "svc",
+                                          "sink": sink.append, "max": 5}},
+        ])
+        h.op(op="remove", path="/w/1")
+        h.op(op="load", ctrl={"actor": "per-call"})
+        records = h.client._audit["records"]
+        assert len(records) == 2
+        assert records[0]["outcome"] == "error"
+        assert records[0]["actor"] == "svc"
+        assert records[1]["actor"] == "per-call"
+        assert records[1]["outcome"] == "ok"
+        assert len(sink) == 2
+
+    def test_default_actor_and_injected_clock(self):
+        h = make_client([{"name": "audit", "options": {"now": lambda: 42}}])
+        h.op(op="load")
+        record = h.client._audit["records"][0]
+        assert record["actor"] == "anonymous"
+        assert record["ts"] == 42
+        assert record["entity"] == "widget"
+        assert record["op"] == "load"
+        assert record["seq"] == 1
+        assert record["correlationId"] is not None
+
+    def test_max_bounds_the_record_list(self):
+        h = make_client([{"name": "audit", "options": {"max": 2}}])
+        h.op(op="load")
+        h.op(op="load")
+        h.op(op="load")
+        assert len(h.client._audit["records"]) == 2
+
+    def test_inactive_audit_records_nothing(self):
+        h = make_client([{"name": "audit", "options": {"active": False}}])
+        h.op(op="load")
+        assert len(h.client._audit["records"]) == 0
+
+
+# --- action keys -----------------------------------------------------------------
+# A custom action is `$action` in the request argument, and its keys name it:
+# `<entity>.<op>:<action>`, most specific first.
+class TestActionKeys:
+    AUDIO = {"$action": "audio", "id": "e1"}
+    RECORD = {"id": "e1"}
+    RULES = {"episode.load": "read", "episode.load:audio": "audio"}
+
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_the_record_is_granted_and_the_action_refused(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "rbac", "options": {
+            "rules": self.RULES, "permissions": ["read"]}}], server=server)
+        assert h.op(entity="episode", op="load", reqmatch=self.RECORD)["ok"] is True
+        res = h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        assert res["error"].code == "rbac_denied"
+        assert 'operation "load:audio"' in str(res["error"])
+        assert len(calls) == 1
+        assert h.client._rbac["last"]["action"] == "audio"
+
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_the_action_is_granted_and_the_record_refused(self):
+        h = make_client([{"name": "rbac", "options": {
+            "rules": self.RULES, "permissions": ["audio"]}}])
+        assert h.op(entity="episode", op="load",
+                    reqmatch=self.RECORD)["error"].code == "rbac_denied"
+        assert h.op(entity="episode", op="load", reqmatch=self.AUDIO)["ok"] is True
+
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_with_no_action_rule_an_action_falls_back_to_its_operation(self):
+        h = make_client([{"name": "rbac", "options": {
+            "rules": {"episode.load": "read"}, "permissions": []}}])
+        assert h.op(entity="episode", op="load",
+                    reqmatch=self.AUDIO)["error"].code == "rbac_denied"
+
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_a_data_operation_reads_its_action_from_reqdata(self):
+        h = make_client([{"name": "rbac", "options": {
+            "rules": {"episode.create:upload": "write"}, "permissions": []}}])
+        upload = {"$action": "upload"}
+        assert h.op(entity="episode", op="create",
+                    reqdata=upload)["error"].code == "rbac_denied"
+        assert h.op(entity="episode", op="create", reqmatch=upload)["ok"] is True
+
+    @pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+    def test_metrics_an_action_is_counted_apart_from_its_operation(self):
+        h = make_client([{"name": "metrics", "options": {}}])
+        h.op(entity="episode", op="load", reqmatch=self.RECORD)
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        metrics = h.client._metrics
+        assert metrics["total"]["count"] == 3
+        assert metrics["ops"]["episode.load"]["count"] == 1
+        assert metrics["ops"]["episode.load:audio"]["count"] == 2
+
+    @pytest.mark.skipif(not has_feature("audit"), reason="audit not in this SDK")
+    def test_audit_a_record_names_its_action_and_a_plain_one_has_none(self):
+        h = make_client([{"name": "audit", "options": {}}])
+        h.op(entity="episode", op="load", reqmatch=self.RECORD)
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        records = h.client._audit["records"]
+        assert "action" not in records[0]
+        assert records[0]["op"] == "load"
+        assert records[1]["action"] == "audio"
+        assert records[1]["op"] == "load"
+
+    @pytest.mark.skipif(not has_feature("cost"), reason="cost not in this SDK")
+    def test_cost_an_action_is_priced_and_attributed_apart_from_its_operation(self):
+        sink = []
+        h = make_client([{"name": "cost", "options": {
+            "rates": {"episode.load": 1, "episode.load:audio": 5},
+            "sink": sink.append}}])
+        h.op(entity="episode", op="load", reqmatch=self.RECORD)
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        cost = h.client._cost
+        assert cost["total"]["amount"] == 6
+        assert cost["ops"]["episode.load"] == {"calls": 1, "amount": 1}
+        assert cost["ops"]["episode.load:audio"] == {"calls": 1, "amount": 5}
+        assert "action" not in sink[0]
+        assert sink[1]["action"] == "audio"
+        assert cost["last"]["action"] == "audio"
+
+    @pytest.mark.skipif(not has_feature("cost"), reason="cost not in this SDK")
+    def test_cost_an_action_with_no_rate_of_its_own_takes_its_operation_rate(self):
+        h = make_client([{"name": "cost", "options": {
+            "rates": {"episode.load": 2, "*": 9}}}])
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        assert h.client._cost["ops"]["episode.load:audio"] == {"calls": 1, "amount": 2}
+
+    # A sensitive key named `action` masks a plain action where it is read.
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_an_action_under_a_sensitive_key_is_masked_in_the_record(self):
+        h = make_client([{"name": "rbac", "options": {
+            "rules": {"episode.load:audio": "held"}, "permissions": []}}],
+            cleancfg=clean_config(keys="action"))
+        res = h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        assert res["error"].code == "rbac_denied"
+        assert h.client._rbac["last"]["action"] == "[redacted]"
+
+    @pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+    def test_metrics_an_action_under_a_sensitive_key_is_masked_in_the_bucket_name(self):
+        h = make_client([{"name": "metrics", "options": {}}],
+                        cleancfg=clean_config(keys="action"))
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        assert list(h.client._metrics["ops"].keys()) == ["episode.load:[redacted]"]
+
+    @pytest.mark.skipif(not has_feature("cost"), reason="cost not in this SDK")
+    def test_cost_an_action_under_a_sensitive_key_is_masked_in_the_bucket_name(self):
+        h = make_client([{"name": "cost", "options": {
+            "rates": {"episode.load:audio": 5, "*": 1}}}],
+            cleancfg=clean_config(keys="action"))
+        h.op(entity="episode", op="load", reqmatch=self.AUDIO)
+        assert h.client._cost["ops"] == {
+            "episode.load:[redacted]": {"calls": 1, "amount": 5}}
+
+    # An action holding a registered secret is matched raw and read cleaned.
+    SECRET = "sk-action-secret-0123456789"
+
+    def _secret_call(self, h):
+        return h.op(entity="episode", op="load",
+                    reqmatch={"$action": self.SECRET, "id": "e1"})
+
+    @pytest.mark.skipif(not has_feature("rbac"), reason="rbac not in this SDK")
+    def test_rbac_a_secret_action_is_cleaned_in_the_record(self):
+        h = make_client([{"name": "rbac", "options": {
+            "rules": {"episode.load:" + self.SECRET: "held"}, "permissions": []}}],
+            cleancfg=clean_config(self.SECRET))
+        assert self._secret_call(h)["error"].code == "rbac_denied"
+        action = h.client._rbac["last"]["action"]
+        assert isinstance(action, str) and action != ""
+        assert self.SECRET not in action
+
+    @pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+    def test_metrics_a_secret_action_is_cleaned_in_the_bucket_name(self):
+        h = make_client([{"name": "metrics", "options": {}}],
+                        cleancfg=clean_config(self.SECRET))
+        self._secret_call(h)
+        keys = list(h.client._metrics["ops"].keys())
+        assert len(keys) == 1
+        assert keys[0].startswith("episode.load:")
+        assert self.SECRET not in keys[0]
+
+    @pytest.mark.skipif(not has_feature("cost"), reason="cost not in this SDK")
+    def test_cost_a_secret_action_is_cleaned_in_the_bucket_name(self):
+        h = make_client([{"name": "cost", "options": {
+            "rates": {"episode.load:" + self.SECRET: 7, "*": 1}}}],
+            cleancfg=clean_config(self.SECRET))
+        self._secret_call(h)
+        assert h.client._cost["total"]["amount"] == 7
+        keys = list(h.client._cost["ops"].keys())
+        assert len(keys) == 1
+        assert keys[0].startswith("episode.load:")
+        assert self.SECRET not in keys[0]
+
+
+# --- one call, one id -------------------------------------------------------
+@pytest.mark.skipif(not (has_feature("telemetry") and has_feature("debug")
+                         and has_feature("audit")),
+                    reason="telemetry, debug or audit not in this SDK")
+class TestOneCallOneId:
+
+    def test_telemetry_debug_and_audit_carry_one_calls_context_id(self):
+        h = make_client([{"name": "telemetry"}, {"name": "debug"},
+                         {"name": "audit"}])
+        h.op(op="load")
+        h.op(op="list")
+
+        def ids(recs):
+            return [rec.get("correlationId") for rec in recs]
+
+        calls = ids(h.client._audit["records"])
+        assert len(calls) == 2
+        assert all(isinstance(cid, str) and cid != "" for cid in calls), calls
+        assert calls[0] != calls[1]
+        assert ids(h.client._telemetry["spans"]) == calls
+        assert ids(h.client._debug["entries"]) == calls
+
+
+# --- clienttrack ------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("clienttrack"),
+                    reason="clienttrack not in this SDK")
+class TestClienttrackFeature:
+
+    def test_stable_client_id_unique_request_ids_and_ua(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "clienttrack",
+                          "options": {"clientName": "Acme",
+                                      "clientVersion": "2.0.0"}}],
+                        server=server)
+        h.op(op="load")
+        h.op(op="load")
+        h0 = calls[0]["fetchdef"]["headers"]
+        h1 = calls[1]["fetchdef"]["headers"]
+        assert h0["User-Agent"] == "Acme/2.0.0"
+        assert h0["X-Client-Id"] == h1["X-Client-Id"]
+        assert h0["X-Request-Id"] != h1["X-Request-Id"]
+        assert h.client._clienttrack["requests"] == 2
+
+    def test_does_not_clobber_a_caller_user_agent(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "clienttrack"}], server=server)
+        h.op(op="load", headers={"User-Agent": "mine"})
+        assert calls[0]["fetchdef"]["headers"]["User-Agent"] == "mine"
+
+    def test_injected_idgen_and_fixed_session(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "clienttrack",
+                          "options": {"sessionId": "S1",
+                                      "idgen": lambda kind: kind + "-1"}}],
+                        server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"]["headers"]["X-Client-Id"] == "S1"
+        assert calls[0]["fetchdef"]["headers"]["X-Request-Id"] == "request-1"
+
+    def test_inactive_clienttrack_stamps_nothing(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "clienttrack", "options": {"active": False}}],
+                        server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"]["headers"].get("X-Client-Id") is None
+
+
+# --- paging ---------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("paging"), reason="paging not in this SDK")
+class TestPagingFeature:
+
+    def test_stamps_page_limit_and_reads_header_signals(self):
+        server, calls = recording_server(lambda _n, _fd: make_response(
+            200, {"items": [1, 2]},
+            {"x-next-page": "2", "x-total-count": "5",
+             "link": '</w?page=2>; rel="next"'}))
+        h = make_client([{"name": "paging", "options": {"limit": 2}}],
+                        server=server)
+        res = h.op(op="list", path="/w")
+        assert re.search(r"[?&]page=1(&|$)", calls[0]["url"])
+        assert re.search(r"[?&]limit=2(&|$)", calls[0]["url"])
+        assert res["result"].paging["nextPage"] == 2
+        assert res["result"].paging["totalCount"] == 5
+        assert res["result"].paging["next"] == "/w?page=2"
+        assert res["result"].paging["hasMore"] is True
+
+    def test_body_cursor_and_explicit_cursor_request(self):
+        server, calls = recording_server(lambda _n, _fd: make_response(
+            200, {"nextCursor": "abc", "hasMore": True}))
+        h = make_client([{"name": "paging"}], server=server)
+        res = h.op(op="list", path="/w", ctrl={"paging": {"cursor": "xyz"}})
+        assert re.search(r"[?&]cursor=xyz(&|$)", calls[0]["url"])
+        assert res["result"].paging["cursor"] == "abc"
+        assert res["result"].paging["hasMore"] is True
+
+    def test_snake_case_signals_and_ctrl_write_back(self):
+        server, calls = recording_server(lambda n, _fd: make_response(
+            200, {"has_more": True, "next_cursor": "c2"} if n == 1
+            else {"has_more": False}))
+        h = make_client([{"name": "paging"}], server=server)
+        pg = {}
+        ctrl = {"paging": pg}
+        res = h.op(op="list", path="/w", ctrl=ctrl)
+        assert res["result"].paging["hasMore"] is True
+        assert res["result"].paging["cursor"] == "c2"
+        assert pg["cursor"] == "c2" and pg["hasMore"] is True
+        h.op(op="list", path="/w", ctrl=ctrl)
+        assert re.search(r"[?&]cursor=c2(&|$)", calls[1]["url"])
+        assert pg["hasMore"] is False and pg["cursor"] is None
+
+    def test_continues_from_written_back_next_page(self):
+        server, calls = recording_server(lambda n, _fd: make_response(
+            200, {"next_page": 2} if n == 1 else {}, {"x-page": str(n)}))
+        h = make_client([{"name": "paging"}], server=server)
+        pg = {}
+        ctrl = {"paging": pg}
+        h.op(op="list", path="/w", ctrl=ctrl)
+        assert pg["page"] == 1 and pg["nextPage"] == 2 and pg["hasMore"] is True
+        h.op(op="list", path="/w", ctrl=ctrl)
+        assert re.search(r"[?&]page=2(&|$)", calls[1]["url"])
+        assert pg["hasMore"] is False
+
+    def test_non_list_op_is_not_paged(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "paging"}], server=server)
+        h.op(op="load", path="/w/1")
+        assert not re.search(r"[?&]page=", calls[0]["url"])
+
+    def test_inactive_paging_stamps_nothing(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "paging", "options": {"active": False}}],
+                        server=server)
+        h.op(op="list", path="/w")
+        assert not re.search(r"[?&]page=", calls[0]["url"])
+
+
+# --- streaming --------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("streaming"),
+                    reason="streaming not in this SDK")
+class TestStreamingFeature:
+
+    def test_streams_list_items(self):
+        clock = make_clock()
+        server, _calls = recording_server(
+            lambda _n, _fd: make_response(200, ["a", "b", "c"]))
+        h = make_client([{"name": "streaming",
+                          "options": {"chunkDelay": 5, "sleep": clock.sleep}}],
+                        server=server)
+        res = h.op(op="list", path="/w")
+        assert res["result"].streaming is True
+        seen = list(res["result"].stream())
+        assert seen == ["a", "b", "c"]
+        assert clock.time == 15
+
+    def test_batches_with_chunk_size(self):
+        server, _calls = recording_server(
+            lambda _n, _fd: make_response(200, [1, 2, 3, 4, 5]))
+        h = make_client([{"name": "streaming", "options": {"chunkSize": 2}}],
+                        server=server)
+        res = h.op(op="list", path="/w")
+        batches = list(res["result"].stream())
+        assert batches == [[1, 2], [3, 4], [5]]
+
+    def test_non_list_op_is_not_streamed(self):
+        h = make_client([{"name": "streaming"}])
+        res = h.op(op="load")
+        assert getattr(res["result"], "streaming", None) is None
+
+    def test_inactive_streaming_attaches_nothing(self):
+        server, _calls = recording_server(
+            lambda _n, _fd: make_response(200, ["a"]))
+        h = make_client([{"name": "streaming", "options": {"active": False}}],
+                        server=server)
+        res = h.op(op="list", path="/w")
+        assert getattr(res["result"], "streaming", None) is None
+
+
+# --- proxy ---------------------------------------------------------------------
+@pytest.mark.skipif(not has_feature("proxy"), reason="proxy not in this SDK")
+class TestProxyFeature:
+
+    def test_routes_through_the_proxy_and_invokes_an_agent_factory(self):
+        server, calls = recording_server()
+        state = {"agent_url": ""}
+
+        def agent(proxy_url, _url):
+            state["agent_url"] = proxy_url
+            return {"a": 1}
+
+        h = make_client([{"name": "proxy",
+                          "options": {"url": "http://proxy:8080",
+                                      "agent": agent}}], server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"]["proxy"] == "http://proxy:8080"
+        assert calls[0]["fetchdef"]["proxies"]["https"] == "http://proxy:8080"
+        assert calls[0]["fetchdef"]["dispatcher"]["a"] == 1
+        assert state["agent_url"] == "http://proxy:8080"
+        assert h.client._proxy["routed"] == 1
+
+    def test_bypasses_no_proxy_hosts(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "proxy",
+                          "options": {"url": "http://proxy:8080",
+                                      "noProxy": ["api.test"]}}],
+                        server=server, base="http://api.test")
+        h.op(op="load")
+        assert calls[0]["fetchdef"].get("proxy") is None
+
+    def test_no_url_set_is_a_no_op(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "proxy", "options": {}}], server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"].get("proxy") is None
+
+    def test_from_env_reads_https_proxy(self, monkeypatch):
+        monkeypatch.setenv("HTTPS_PROXY", "http://env-proxy:8080")
+        server, calls = recording_server()
+        h = make_client([{"name": "proxy", "options": {"fromEnv": True}}],
+                        server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"]["proxy"] == "http://env-proxy:8080"
+
+    def test_inactive_proxy_does_not_wrap(self):
+        server, calls = recording_server()
+        h = make_client([{"name": "proxy",
+                          "options": {"active": False,
+                                      "url": "http://proxy:8080"}}],
+                        server=server)
+        h.op(op="load")
+        assert calls[0]["fetchdef"].get("proxy") is None
+
+
+# --- composition ------------------------------------------------------------------
+@pytest.mark.skipif(not (has_feature("cache") and has_feature("netsim")),
+                    reason="cache+netsim not in this SDK")
+def test_cache_plus_netsim_a_hit_skips_the_simulated_failure():
+    h = make_client([
+        {"name": "netsim", "options": {"failEvery": 2}},
+        {"name": "cache", "options": {"ttl": 10000}},
+    ])
+    assert h.op(op="load", path="/w")["ok"] is True
+    assert h.op(op="load", path="/w")["ok"] is True
+    assert h.client._netsim["calls"] == 1
+
+
+# --- file transfers ------------------------------------------------------
+
+# A body read whole by the transport, as a server would.
+def _sent(fetchdef):
+    body = fetchdef.get("body")
+    if callable(getattr(body, "read", None)):
+        return body.read()
+    return body
+
+
+def _statuses(*statuses):
+    sent = []
+    defs = []
+
+    def server(_ctx, _url, fetchdef):
+        defs.append(fetchdef)
+        sent.append(_sent(fetchdef))
+        status = statuses[min(len(defs), len(statuses)) - 1]
+        return make_response(status, {}), None
+    return server, sent, defs
+
+
+def _retry():
+    return {"name": "retry", "options": {"retries": 3, "minDelay": 0, "jitter": False,
+                                         "sleep": lambda _ms: None}}
+
+
+@pytest.mark.skipif(not has_feature("retry"), reason="retry not in this SDK")
+class TestRetryStream:
+
+    def test_d1_a_stream_with_reopen_is_sent_again_from_a_fresh_body(self):
+        import io
+        server, sent, defs = _statuses(503, 503, 200)
+        reopened = []
+
+        def reopen():
+            reopened.append(1)
+            return io.BytesIO(b"STREAM")
+        res = make_client([_retry()], server=server).op(
+            op="update", method="PUT", body=io.BytesIO(b"STREAM"), fetchdef={"reopen": reopen})
+        assert res["ok"] is True and 2 == len(reopened) and 3 == len(defs)
+        assert [b"STREAM"] * 3 == sent
+        assert len({id(d["body"]) for d in defs}) == 3
+
+    def test_d2_a_stream_with_no_reopen_is_spent(self):
+        import io
+        server, _sent_, defs = _statuses(503)
+        res = make_client([_retry()], server=server).op(
+            op="update", method="PUT", body=io.BytesIO(b"STREAM"))
+        err = res["error"]
+        assert 1 == len(defs) and "binary_source_spent" == getattr(err, "code", None), err
+        assert "status 503" in str(err) and "cannot be sent again" in str(err)
+        assert 503 == getattr(err.__cause__, "status", None)
+
+    def test_d3_a_stream_on_a_method_that_may_not_repeat_is_not_retried(self):
+        import io
+        server, _sent_, defs = _statuses(503)
+        res = make_client([_retry()], server=server).op(
+            op="create", method="POST", body=io.BytesIO(b"STREAM"),
+            fetchdef={"reopen": lambda: io.BytesIO(b"STREAM")})
+        assert 1 == len(defs) and 503 == res["result"].status
+
+    def test_d4_an_idempotency_key_makes_a_post_repeatable(self):
+        import io
+        server, _sent_, defs = _statuses(503, 200)
+        res = make_client([_retry()], server=server).op(
+            op="create", method="POST", body=io.BytesIO(b"STREAM"),
+            headers={"Idempotency-Key": "k1"}, fetchdef={"reopen": lambda: io.BytesIO(b"STREAM")})
+        assert res["ok"] is True and 2 == len(defs)
+
+    def test_d5_a_body_that_is_not_a_stream_keeps_its_retry(self):
+        server, _sent_, defs = _statuses(503, 503, 200)
+        res = make_client([_retry()], server=server).op(op="create", method="POST", body=b"BYTES")
+        assert res["ok"] is True and 3 == len(defs)
+
+    def test_d6_a_download_failing_inside_its_body_is_not_requested_again(self):
+        calls = []
+
+        class Broken:
+            def __init__(self):
+                self.first = True
+
+            def read(self, _size=-1):
+                if self.first:
+                    self.first = False
+                    return b"half"
+                raise OSError("the body broke")
+        body = Broken()
+
+        def server(_ctx, _url, _fetchdef):
+            calls.append(1)
+            res = make_response(200, None)
+            res["body"] = body
+            return res, None
+        res = make_client([_retry()], server=server).op(
+            op="load", ctrl={"transfer": {"slot": "audio", "direction": "read"}})
+        assert res["ok"] is True and 1 == len(calls)
+        body.read()
+        with pytest.raises(OSError):
+            body.read()
+
+
+def _transfer_ops(h):
+    audio = {"$action": "audio", "id": "e1"}
+    h.op(op="load", entity="episode", reqmatch=audio,
+         ctrl={"transfer": {"slot": "audio", "direction": "read", "count": 5}})
+    h.op(op="load", entity="episode", reqmatch=audio,
+         ctrl={"transfer": {"slot": "audio", "direction": "read", "bytes": b"abc"}})
+    h.op(op="update", entity="episode", reqdata=audio, body=b"abcd",
+         ctrl={"transfer": {"slot": "audio", "direction": "write"}})
+    h.op(op="list", entity="episode")
+
+
+class TestTransferBytes:
+
+    @pytest.mark.skipif(not has_feature("metrics"), reason="metrics not in this SDK")
+    def test_e1_metrics_counts_the_bytes_a_transfer_moved(self):
+        h = make_client([{"name": "metrics", "options": {}}])
+        _transfer_ops(h)
+        metrics = h.client._metrics
+        assert {"read": 8, "written": 4} == metrics["total"]["bytes"]
+        assert {"read": 8, "written": 0} == metrics["ops"]["episode.load:audio"]["bytes"]
+        assert "bytes" not in metrics["ops"]["episode.list"]
+        assert "abc" not in json.dumps(metrics, default=str)
+
+    @pytest.mark.skipif(not has_feature("audit"), reason="audit not in this SDK")
+    def test_e1_audit_records_the_slot_and_bytes_of_a_transfer(self):
+        h = make_client([{"name": "audit", "options": {}}])
+        _transfer_ops(h)
+        records = h.client._audit["records"]
+        assert [["load", "audio", 5], ["load", "audio", 3], ["update", "audio", 4]] == \
+            [[r["op"], r.get("slot"), r.get("bytes")] for r in records[:3]]
+        assert "list" == records[3]["op"] and "slot" not in records[3] and "bytes" not in records[3]
+        assert "abc" not in json.dumps(records, default=str)
+
+    @pytest.mark.skipif(not (has_feature("metrics") and has_feature("audit")),
+                        reason="metrics or audit not in this SDK")
+    def test_a6_a_streamed_transfer_is_recorded_as_handed_over_with_no_byte_count(self):
+        h = make_client([{"name": "metrics", "options": {}}, {"name": "audit", "options": {}}])
+        h.op(op="load", entity="episode", reqmatch={"$action": "audio", "id": "e1"},
+             ctrl={"transfer": {"slot": "audio", "direction": "read", "count": 0, "streamed": True}})
+        assert "bytes" not in h.client._metrics["total"]
+        record = h.client._audit["records"][0]
+        assert True is record.get("streamed") and "bytes" not in record and "audio" == record["slot"]
+
+
+@pytest.mark.skipif(not has_feature("validate"), reason="validate not in this SDK")
+class TestValidateContent:
+
+    @pytest.fixture(autouse=True)
+    def spec(self, monkeypatch):
+        import dotwave_sdk.feature.validate_feature as validate
+        monkeypatch.setattr(validate, "ENTITYSPEC", {"episode": {"op": {"create": {
+            chr(96) + "$OPEN" + chr(96): True,
+            "title": chr(96) + "$STRING" + chr(96), "audio": chr(96) + "$STRING" + chr(96)}}}})
+
+    def _create(self, options=None, sources=None, reqdata=None):
+        return make_client([{"name": "validate", "options": options or {}}]).op(
+            op="create", entity="episode", reqdata=reqdata or {"title": "t"}, sources=sources)
+
+    def _source(self):
+        from dotwave_sdk import DotwaveSDK
+        return DotwaveSDK.test().binary.bytes(b"SECRET-CONTENT")
+
+    def test_f1_a_lifted_source_is_file_content(self):
+        for options in ({}, {"strict": True}):
+            res = self._create(options, {"audio": self._source()})
+            assert res["ok"] is True, (options, res["error"])
+
+    def test_f2_a_list_of_content_is_file_content(self):
+        res = self._create(None, {"audio": [self._source(), b"\x01\x02", "text"]})
+        assert res["ok"] is True, res["error"]
+
+    def test_f3_anything_else_is_not(self):
+        res = self._create(None, {"audio": 7})
+        assert "validate_failed" == getattr(res["error"], "code", None), res["error"]
+        assert "audio to be file content" in str(res["error"])
+
+    def test_f4_a_required_binary_field_left_out_still_fails(self):
+        res = self._create()
+        assert "validate_failed" == getattr(res["error"], "code", None), res["error"]
+        assert "audio" in str(res["error"])
+
+    def test_f5_on_invalid_never_receives_the_content(self):
+        seen = []
+        res = self._create({"onInvalid": seen.append}, {"audio": b"SECRET-CONTENT"}, {"title": 5})
+        assert res["ok"] is False and 1 == len(seen)
+        assert {"binary$": "bytes", "size": 14} == seen[0]["data"]["audio"]
+        assert "SECRET" not in json.dumps(seen, default=str) and "SECRET" not in repr(seen)
+
+
+@pytest.mark.skipif(not has_feature("timeout"), reason="timeout not in this SDK")
+def test_l7_a_transfer_is_timed_by_its_limits_not_the_deadline():
+    import http.server
+    import threading
+    from dotwave_sdk import DotwaveSDK
+
+    quit = threading.Event()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if "/silent" == self.path:
+                quit.wait(5)
+                return
+            if "/late" == self.path:
+                time.sleep(0.12)
+            self.send_response(200)
+            self.send_header("content-type", "application/octet-stream")
+            self.end_headers()
+            if "/late" == self.path:
+                self.wfile.write(b"late")
+            elif "/trickle" == self.path:
+                for _ in range(8):
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                    time.sleep(0.025)
+            else:
+                self.wfile.write(b"abc")
+                self.wfile.flush()
+                quit.wait(5)
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:" + str(server.server_address[1])
+    # An idle limit well above the trickle's pace, so a loaded machine cannot
+    # read a slow tick as a stall.
+    client = DotwaveSDK({"base": base, "auth": None, "feature": {
+        "timeout": {"active": True, "ms": 50}, "binary": {"idle": 400}}})
+
+    def fetch(path, transfer):
+        ctx = client.get_utility().make_context({"opname": "load", "ctrl": {}}, client.get_root_ctx())
+        fetchdef = {"method": "GET", "headers": {}}
+        if transfer:
+            fetchdef["transfer"] = {"slot": "file", "direction": "read"}
+            ctx.point = {"response": {"kind": "raw", "binary": True}}
+        return ctx.utility.fetcher(ctx, base + path, fetchdef)
+
+    def read_all(res):
+        body = res["body"]
+        if callable(getattr(body, "read", None)):
+            return b"".join(iter(lambda: body.read(65536), b""))
+        return body.encode("utf-8")
+
+    try:
+        for path, want in (("/trickle", b"xxxxxxxx"), ("/late", b"late")):
+            res, err = fetch(path, True)
+            assert err is None, (path, err)
+            assert want == read_all(res)
+        res, err = fetch("/stall-body", True)
+        if err is None:
+            with pytest.raises(Exception) as stalled:
+                read_all(res)
+            err = stalled.value
+        assert "timeout" == getattr(err, "code", None) and "idle" == err.timeout["kind"], err
+        _res, err = fetch("/silent", False)
+        assert "timeout" == getattr(err, "code", None) and getattr(err, "timeout", None) is None, err
+    finally:
+        quit.set()
+        server.shutdown()
+        server.server_close()

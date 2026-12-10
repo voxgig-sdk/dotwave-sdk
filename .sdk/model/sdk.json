@@ -1,0 +1,5640 @@
+{
+  "def": "dotwave-openapi.json",
+  "main": {
+    "def": {
+      "desc": ""
+    },
+    "kit": {
+      "author": {
+        "name": "",
+        "url": ""
+      },
+      "config": {
+        "docs_order": [
+          "ts",
+          "py",
+          "php",
+          "go",
+          "rb",
+          "lua"
+        ],
+        "headers": {
+          "content-type": "application/json"
+        },
+        "repr": "auto"
+      },
+      "contributor": {},
+      "copies": "overwrite",
+      "doc": {
+        "active": true,
+        "assets": {
+          "path": ".sdk/doc/assets"
+        },
+        "brand": {
+          "label": "",
+          "notice": "",
+          "shortNotice": "",
+          "url": ""
+        },
+        "ci": {
+          "active": true,
+          "branch": "main"
+        },
+        "content": {
+          "path": ".sdk/doc/content"
+        },
+        "edition": {
+          "github-pages": {
+            "active": true,
+            "base": "node_modules/@voxgig/docgen/project/.sdk",
+            "brand": {},
+            "filter": {
+              "entities": [],
+              "features": [],
+              "targets": []
+            },
+            "kind": "github-pages",
+            "name": "github-pages",
+            "origname": "",
+            "output": {
+              "path": "docs"
+            },
+            "package": "@voxgig/docgen",
+            "published": true,
+            "site": {
+              "active": true
+            },
+            "style": {},
+            "title": ""
+          },
+          "summary": {
+            "active": true,
+            "base": "node_modules/@voxgig/docgen/project/.sdk",
+            "brand": {},
+            "filter": {
+              "entities": [],
+              "features": [],
+              "targets": []
+            },
+            "kind": "summary",
+            "name": "summary",
+            "origname": "",
+            "output": {
+              "path": "SUMMARY.md"
+            },
+            "package": "@voxgig/docgen",
+            "published": false,
+            "site": {
+              "active": true
+            },
+            "style": {},
+            "title": ""
+          }
+        },
+        "qa": {
+          "vocabulary": []
+        },
+        "style": {
+          "color": {
+            "accent": "#acbcff",
+            "background": "#f9f9fb",
+            "darkBackground": "#14141d",
+            "darkText": "#f9f9fb",
+            "primary": "#3150bc",
+            "text": "#2e2e38"
+          },
+          "font": "Nunito, system-ui, sans-serif",
+          "fontFile": "",
+          "headingFont": "Nunito, system-ui, sans-serif",
+          "headingFontFile": "",
+          "logo": "",
+          "mode": "light",
+          "mono": "ui-monospace, monospace",
+          "monoFile": ""
+        },
+        "target": {}
+      },
+      "entity": {
+        "client_secret": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "expires_after": {
+              "a": true,
+              "h": "Expires After",
+              "n": "expires_after",
+              "r": false,
+              "t": "`$OBJECT`"
+            },
+            "expires_at": {
+              "a": true,
+              "h": "Expires At",
+              "n": "expires_at",
+              "r": true,
+              "t": "`$INTEGER`"
+            },
+            "metadata": {
+              "a": true,
+              "h": "Metadata",
+              "n": "metadata",
+              "r": false,
+              "t": "`$OBJECT`"
+            },
+            "session": {
+              "a": true,
+              "h": "Session",
+              "n": "session",
+              "op": {
+                "create": {
+                  "req": false,
+                  "type": "`$OBJECT`"
+                }
+              },
+              "r": true,
+              "t": "`$OBJECT`"
+            },
+            "value": {
+              "a": true,
+              "h": "Value",
+              "n": "value",
+              "r": true,
+              "t": "`$STRING`"
+            }
+          },
+          "name": "client_secret",
+          "op": {
+            "create": {
+              "active": true,
+              "input": "data",
+              "name": "create",
+              "points": [
+                {
+                  "a": true,
+                  "bf": [
+                    "expires_after",
+                    "metadata",
+                    "session"
+                  ],
+                  "co": {
+                    "id": "POST /v1/live/client_secrets",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "POST",
+                  "o": "/v1/live/client_secrets",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "live"
+                    },
+                    {
+                      "lit": "client_secrets"
+                    }
+                  ],
+                  "t": {
+                    "req": {
+                      "expires_after": "`reqdata.expires_after`",
+                      "metadata": "`reqdata.metadata`",
+                      "session": "`reqdata.session`"
+                    },
+                    "res": "`body`"
+                  }
+                },
+                {
+                  "a": true,
+                  "bf": [
+                    "expires_after",
+                    "metadata",
+                    "session"
+                  ],
+                  "co": {
+                    "id": "POST /v1/realtime/client_secrets",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "POST",
+                  "o": "/v1/realtime/client_secrets",
+                  "q": {
+                    "$action": "realtime"
+                  },
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "realtime"
+                    },
+                    {
+                      "lit": "client_secrets"
+                    }
+                  ],
+                  "t": {
+                    "req": {
+                      "expires_after": "`reqdata.expires_after`",
+                      "metadata": "`reqdata.metadata`",
+                      "session": "`reqdata.session`"
+                    },
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "completion": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "max_tokens": {
+              "a": true,
+              "h": "Max Tokens",
+              "n": "max_tokens",
+              "r": false,
+              "t": "`$INTEGER`"
+            },
+            "messages": {
+              "a": true,
+              "h": "Messages",
+              "n": "messages",
+              "r": true,
+              "t": "`$ARRAY`"
+            },
+            "model": {
+              "a": true,
+              "h": "Model",
+              "n": "model",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "stream": {
+              "a": true,
+              "h": "Stream",
+              "n": "stream",
+              "r": true,
+              "t": "`$BOOLEAN`"
+            },
+            "stream_options": {
+              "a": true,
+              "h": "Stream Options",
+              "n": "stream_options",
+              "r": false,
+              "t": "`$ANY`"
+            },
+            "tool_choice": {
+              "a": true,
+              "h": "Tool Choice",
+              "n": "tool_choice",
+              "r": false,
+              "t": "`$ANY`",
+              "union": {
+                "branches": 2,
+                "count": 1,
+                "depth": 0
+              }
+            },
+            "tools": {
+              "a": true,
+              "h": "Tools",
+              "n": "tools",
+              "r": false,
+              "t": "`$ANY`"
+            }
+          },
+          "name": "completion",
+          "op": {
+            "create": {
+              "active": true,
+              "input": "data",
+              "name": "create",
+              "points": [
+                {
+                  "a": true,
+                  "bf": [
+                    "max_tokens",
+                    "messages",
+                    "model",
+                    "stream",
+                    "stream_options",
+                    "tool_choice",
+                    "tools"
+                  ],
+                  "co": {
+                    "id": "POST /v1/chat/completions",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_session_affinity",
+                        "or": "X-Session-Affinity",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "POST",
+                  "o": "/v1/chat/completions",
+                  "q": {},
+                  "r": {},
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "chat"
+                    },
+                    {
+                      "lit": "completions"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "model": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {},
+          "name": "model",
+          "op": {
+            "list": {
+              "active": true,
+              "input": "data",
+              "name": "list",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/models",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/models",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "models"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body.data`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "normalized_meter_event": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {},
+          "name": "normalized_meter_event",
+          "op": {
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/usage/normalized-meter-events",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "query": [
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "from",
+                        "or": "from",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "to",
+                        "or": "to",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/usage/normalized-meter-events",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "binary": true,
+                    "kind": "raw",
+                    "media": "application/x-ndjson"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "usage"
+                    },
+                    {
+                      "lit": "normalized-meter-events"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "openapi": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {},
+          "name": "openapi",
+          "op": {
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/openapi.json",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "none",
+                  "g": {},
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/openapi.json",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "openapi.json"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "project": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "account_id": {
+              "a": true,
+              "h": "Account Id",
+              "n": "account_id",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "current_month_spend_usd": {
+              "a": true,
+              "h": "Current Month Spend Usd",
+              "n": "current_month_spend_usd",
+              "r": true,
+              "t": "`$NUMBER`"
+            },
+            "enabled_models": {
+              "a": true,
+              "h": "Enabled Models",
+              "n": "enabled_models",
+              "r": true,
+              "t": "`$ARRAY`"
+            },
+            "id": {
+              "a": true,
+              "h": "Id",
+              "n": "id",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "limits": {
+              "a": true,
+              "h": "Limits",
+              "n": "limits",
+              "r": true,
+              "t": "`$OBJECT`"
+            },
+            "name": {
+              "a": true,
+              "h": "Name",
+              "n": "name",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "object": {
+              "a": true,
+              "h": "Object",
+              "n": "object",
+              "r": true,
+              "t": "`$STRING`"
+            }
+          },
+          "id": {
+            "field": "id",
+            "name": "id"
+          },
+          "name": "project",
+          "op": {
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/project",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/project",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "project"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "session": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "admitted_at": {
+              "a": true,
+              "h": "Admitted At",
+              "n": "admitted_at",
+              "r": true,
+              "t": "`$ANY`"
+            },
+            "close_reason": {
+              "a": true,
+              "h": "Close Reason",
+              "n": "close_reason",
+              "r": true,
+              "t": "`$ANY`"
+            },
+            "closed_at": {
+              "a": true,
+              "h": "Closed At",
+              "n": "closed_at",
+              "r": true,
+              "t": "`$ANY`"
+            },
+            "configuration": {
+              "a": true,
+              "h": "Configuration",
+              "n": "configuration",
+              "r": true,
+              "t": "`$OBJECT`"
+            },
+            "connected_at": {
+              "a": true,
+              "h": "Connected At",
+              "n": "connected_at",
+              "r": true,
+              "t": "`$ANY`"
+            },
+            "created_at": {
+              "a": true,
+              "h": "Created At",
+              "n": "created_at",
+              "r": true,
+              "t": "`$INTEGER`"
+            },
+            "expires_at": {
+              "a": true,
+              "h": "Expires At",
+              "n": "expires_at",
+              "r": true,
+              "t": "`$INTEGER`"
+            },
+            "id": {
+              "a": true,
+              "h": "Id",
+              "n": "id",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "metadata": {
+              "a": true,
+              "h": "Metadata",
+              "n": "metadata",
+              "r": true,
+              "t": "`$OBJECT`"
+            },
+            "model": {
+              "a": true,
+              "h": "Model",
+              "n": "model",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "object": {
+              "a": true,
+              "h": "Object",
+              "n": "object",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "pool": {
+              "a": true,
+              "h": "Pool",
+              "n": "pool",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "project_id": {
+              "a": true,
+              "h": "Project Id",
+              "n": "project_id",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "region": {
+              "a": true,
+              "h": "Region",
+              "n": "region",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "status": {
+              "a": true,
+              "h": "Status",
+              "n": "status",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "usage": {
+              "a": true,
+              "h": "Usage",
+              "n": "usage",
+              "r": true,
+              "t": "`$OBJECT`",
+              "union": {
+                "branches": 2,
+                "count": 1,
+                "depth": 1
+              }
+            }
+          },
+          "id": {
+            "field": "id",
+            "name": "id"
+          },
+          "name": "session",
+          "op": {
+            "list": {
+              "active": true,
+              "input": "data",
+              "name": "list",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/sessions",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "query": [
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "cursor",
+                        "or": "cursor",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "from",
+                        "or": "from",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "status",
+                        "or": "status",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "to",
+                        "or": "to",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/sessions",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "sessions"
+                    }
+                  ],
+                  "t": {
+                    "page": {
+                      "cursor": "`body.next_cursor`",
+                      "more": "`body.has_more`"
+                    },
+                    "req": "`reqdata`",
+                    "res": "`body.data`"
+                  }
+                }
+              ]
+            },
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/sessions/{session_id}",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "params": [
+                      {
+                        "a": true,
+                        "k": "param",
+                        "n": "id",
+                        "or": "session_id",
+                        "r": true,
+                        "t": "`$STRING`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/sessions/{session_id}",
+                  "q": {
+                    "exist": [
+                      "id"
+                    ]
+                  },
+                  "r": {
+                    "param": {
+                      "session_id": "id"
+                    }
+                  },
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "sessions"
+                    },
+                    {
+                      "var": "id"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            },
+            "remove": {
+              "active": true,
+              "input": "data",
+              "name": "remove",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "DELETE /v1/sessions/{session_id}",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "params": [
+                      {
+                        "a": true,
+                        "k": "param",
+                        "n": "id",
+                        "or": "session_id",
+                        "r": true,
+                        "t": "`$STRING`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "DELETE",
+                  "o": "/v1/sessions/{session_id}",
+                  "q": {
+                    "exist": [
+                      "id"
+                    ]
+                  },
+                  "r": {
+                    "param": {
+                      "session_id": "id"
+                    }
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "sessions"
+                    },
+                    {
+                      "var": "id"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        },
+        "usage": {
+          "active": true,
+          "alias": {
+            "field": {}
+          },
+          "fields": {
+            "cost_usd": {
+              "a": true,
+              "h": "Cost Usd",
+              "n": "cost_usd",
+              "r": true,
+              "t": "`$NUMBER`"
+            },
+            "key": {
+              "a": true,
+              "h": "Key",
+              "n": "key",
+              "r": true,
+              "t": "`$STRING`"
+            },
+            "usage": {
+              "a": true,
+              "h": "Usage",
+              "n": "usage",
+              "r": true,
+              "t": "`$OBJECT`"
+            }
+          },
+          "name": "usage",
+          "op": {
+            "list": {
+              "active": true,
+              "input": "data",
+              "name": "list",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/usage",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "query": [
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "from",
+                        "or": "from",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "ex": "day",
+                        "explode": true,
+                        "k": "query",
+                        "n": "group_by",
+                        "or": "group_by",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$STRING`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "to",
+                        "or": "to",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/usage",
+                  "q": {},
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "usage"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body.data`"
+                  }
+                }
+              ]
+            },
+            "load": {
+              "active": true,
+              "input": "data",
+              "name": "load",
+              "points": [
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/usage/export",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "query": [
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "from",
+                        "or": "from",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      },
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "to",
+                        "or": "to",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/usage/export",
+                  "q": {
+                    "$action": "export"
+                  },
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "usage"
+                    },
+                    {
+                      "lit": "export"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                },
+                {
+                  "a": true,
+                  "co": {
+                    "id": "GET /v1/usage/llm",
+                    "source": "openapi3",
+                    "version": 2
+                  },
+                  "cr": "required",
+                  "g": {
+                    "header": [
+                      {
+                        "a": true,
+                        "explode": false,
+                        "k": "header",
+                        "n": "x_api_key",
+                        "or": "x-api-key",
+                        "r": false,
+                        "style": "simple",
+                        "t": "`$ANY`"
+                      }
+                    ],
+                    "query": [
+                      {
+                        "a": true,
+                        "explode": true,
+                        "k": "query",
+                        "n": "since",
+                        "or": "since",
+                        "r": false,
+                        "style": "form",
+                        "t": "`$ANY`"
+                      }
+                    ]
+                  },
+                  "k": "http",
+                  "m": "GET",
+                  "o": "/v1/usage/llm",
+                  "q": {
+                    "$action": "llm"
+                  },
+                  "r": {},
+                  "rs": {
+                    "kind": "json",
+                    "media": "application/json"
+                  },
+                  "s": [
+                    {
+                      "lit": "v1"
+                    },
+                    {
+                      "lit": "usage"
+                    },
+                    {
+                      "lit": "llm"
+                    }
+                  ],
+                  "t": {
+                    "req": "`reqdata`",
+                    "res": "`body`"
+                  }
+                }
+              ]
+            }
+          },
+          "relations": {
+            "ancestors": []
+          }
+        }
+      },
+      "feature": {
+        "debug": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "max": 100,
+              "redact": [
+                "authorization",
+                "cookie",
+                "set-cookie",
+                "api-key",
+                "apikey",
+                "x-api-key",
+                "idempotency-key"
+              ],
+              "trace": false
+            },
+            "optspec": {
+              "now": "`$FUNCTION`",
+              "onEntry": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Request/response capture ring buffer for debugging",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": true,
+              "await": false
+            },
+            "PrePoint": {
+              "active": true,
+              "await": false
+            },
+            "PreRequest": {
+              "active": true,
+              "await": false
+            },
+            "PreResponse": {
+              "active": true,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": true,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "debug",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "max": {
+              "desc": "The most entries the feature keeps.",
+              "name": ""
+            },
+            "now": {
+              "desc": "A clock to use in place of the system's.",
+              "name": ""
+            },
+            "onEntry": {
+              "desc": "A function called with each finished entry.",
+              "name": "sink"
+            },
+            "redact": {
+              "desc": "Header names to mask, added to `clean.keys`.",
+              "name": ""
+            },
+            "trace": {
+              "desc": "Whether each entry carries the context, the spec and the fetch definition.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Debug capture",
+          "transport": "none",
+          "version": "0.0.1"
+        },
+        "idempotency": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "header": "Idempotency-Key",
+              "methods": [
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE"
+              ],
+              "ops": [
+                "create",
+                "update",
+                "remove"
+              ]
+            },
+            "optspec": {
+              "keygen": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Idempotency keys for safe retries of mutating operations",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": true,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "idempotency",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "header": {
+              "desc": "The header that carries the key.",
+              "name": ""
+            },
+            "keygen": {
+              "desc": "A function that makes a key, in place of a random one.",
+              "name": ""
+            },
+            "methods": {
+              "desc": "The HTTP methods treated as mutating.",
+              "name": ""
+            },
+            "ops": {
+              "desc": "The operations treated as mutating.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Idempotency",
+          "transport": "none",
+          "version": "0.0.1"
+        },
+        "metrics": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false
+            },
+            "optspec": {
+              "now": "`$FUNCTION`",
+              "sink": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Statistics capture: per-operation counters and latency",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": true,
+              "await": false
+            },
+            "PrePoint": {
+              "active": true,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": true,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "metrics",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "now": {
+              "desc": "A clock to use in place of the system's.",
+              "name": ""
+            },
+            "sink": {
+              "desc": "A function called with a copy of the counters after each operation.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Metrics",
+          "transport": "none",
+          "version": "0.0.1"
+        },
+        "paging": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "afterVar": "after",
+              "cursorParam": "cursor",
+              "firstVar": "first",
+              "limitParam": "limit",
+              "next": "auto",
+              "pageParam": "page",
+              "startPage": 1
+            },
+            "optspec": {
+              "limit": "`$NUMBER`",
+              "ops": "`$LIST`"
+            },
+            "strict": true
+          },
+          "description": "Pagination signals for list operations",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": true,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": true,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "paging",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "afterVar": {
+              "desc": "The GraphQL variable that carries the cursor.",
+              "name": "variable.after"
+            },
+            "cursorParam": {
+              "desc": "The query parameter that carries a cursor.",
+              "name": "param.cursor"
+            },
+            "firstVar": {
+              "desc": "The GraphQL variable that carries the page size.",
+              "name": "variable.first"
+            },
+            "limit": {
+              "desc": "The page size to send. Unset sends none.",
+              "name": ""
+            },
+            "limitParam": {
+              "desc": "The query parameter that carries the page size.",
+              "name": "param.limit"
+            },
+            "next": {
+              "desc": "How a body's `next` is read: `auto`, `cursor` or `url`.",
+              "name": ""
+            },
+            "ops": {
+              "desc": "The operations treated as list operations.",
+              "name": ""
+            },
+            "pageParam": {
+              "desc": "The query parameter that carries the page number.",
+              "name": "param.page"
+            },
+            "startPage": {
+              "desc": "The first page number.",
+              "name": "start"
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Paging",
+          "transport": "none",
+          "version": "0.0.1"
+        },
+        "ratelimit": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "rate": 5
+            },
+            "optspec": {
+              "burst": "`$NUMBER`",
+              "now": "`$FUNCTION`",
+              "sleep": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Client-side rate limiting via a token bucket",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "ratelimit",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "burst": {
+              "desc": "The bucket's capacity, so the size of an allowed spike.",
+              "name": ""
+            },
+            "now": {
+              "desc": "A clock to use in place of the system's.",
+              "name": ""
+            },
+            "rate": {
+              "desc": "The tokens added each second.",
+              "name": ""
+            },
+            "sleep": {
+              "desc": "A wait to use in place of a real one.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Rate limiting",
+          "transport": "wrap",
+          "version": "0.0.1"
+        },
+        "retry": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "factor": 2,
+              "maxDelay": 2000,
+              "minDelay": 50,
+              "retries": 2,
+              "statuses": [
+                408,
+                425,
+                429,
+                500,
+                502,
+                503,
+                504
+              ]
+            },
+            "optspec": {
+              "jitter": "`$BOOLEAN`",
+              "sleep": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Automatic retry of transient failures with exponential backoff",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "retry",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "factor": {
+              "desc": "The backoff multiplier.",
+              "name": ""
+            },
+            "jitter": {
+              "desc": "Whether each wait is randomised.",
+              "name": ""
+            },
+            "maxDelay": {
+              "desc": "The longest wait, in milliseconds.",
+              "name": "delay.max"
+            },
+            "minDelay": {
+              "desc": "The first wait, in milliseconds, and the ceiling of the jitter.",
+              "name": "delay.min"
+            },
+            "retries": {
+              "desc": "Attempts after the first.",
+              "name": "count"
+            },
+            "sleep": {
+              "desc": "A wait to use in place of a real one.",
+              "name": ""
+            },
+            "statuses": {
+              "desc": "The response statuses treated as transient.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Retry",
+          "transport": "wrap",
+          "version": "0.0.1"
+        },
+        "secrets": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "cache": true,
+              "exchange": {
+                "active": false,
+                "clientid": "",
+                "clientsecret": "",
+                "grant": "refresh_token",
+                "method": "POST",
+                "path": "auth/token",
+                "redirect": "refuse",
+                "refresh": "",
+                "request": "refresh_token",
+                "response": "access_token",
+                "retries": 1,
+                "scope": "",
+                "statuses": [
+                  401
+                ],
+                "url": ""
+              },
+              "name": "apikey",
+              "providers": []
+            },
+            "optspec": {
+              "exchange": {
+                "`$OPEN`": true,
+                "url": [
+                  "`$NOF`",
+                  {
+                    "min": 1
+                  },
+                  [
+                    "`$EXACT`",
+                    ""
+                  ],
+                  [
+                    "`$LIKE`",
+                    "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#]"
+                  ],
+                  "`$NIL`"
+                ]
+              }
+            },
+            "strict": true
+          },
+          "deps": {
+            "rust": {
+              "rustls": {
+                "active": true,
+                "default": false,
+                "features": [
+                  "std",
+                  "ring",
+                  "tls12"
+                ],
+                "kind": "prod",
+                "version": "0.23"
+              },
+              "webpki-roots": {
+                "active": true,
+                "kind": "prod",
+                "version": "0.26"
+              }
+            }
+          },
+          "description": "Secret access: resolve the API credential through a provider chain, and exchange a refresh token or client credentials for short-lived access tokens",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": true,
+              "await": true
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "secrets",
+          "needs": {
+            "sekreto": true
+          },
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "cache": {
+              "desc": "Whether a resolved secret is kept, so the chain is asked once.",
+              "name": ""
+            },
+            "exchange": {
+              "desc": "The access-token exchange: its endpoint, its grant and their credentials.",
+              "name": ""
+            },
+            "name": {
+              "desc": "The secret to resolve.",
+              "name": ""
+            },
+            "providers": {
+              "desc": "The provider chain, in first-hit order.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {
+            "aws": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_awsparams": "feature/secrets/plugins/aws.c",
+                  "sek_plugin_awssecrets": "feature/secrets/plugins/aws.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.aws/awsparams": "feature/secrets/voxgig/sekreto/plugins/aws.clj",
+                  "voxgig.sekreto.plugins.aws/awssecrets": "feature/secrets/voxgig/sekreto/plugins/aws.clj"
+                },
+                "cpp": {
+                  "awsparams": "feature/secrets/plugins/Aws.cpp",
+                  "awssecrets": "feature/secrets/plugins/Aws.cpp"
+                },
+                "csharp": {
+                  "AwsPlugins.Params": "feature/secrets/plugins/Aws.cs",
+                  "AwsPlugins.Secrets": "feature/secrets/plugins/Aws.cs"
+                },
+                "dart": {
+                  "awsparams": "lib/feature/secrets/sekreto/plugins/aws.dart",
+                  "awssecrets": "lib/feature/secrets/sekreto/plugins/aws.dart"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Aws.awsparams": "lib/projectname/feature/secrets/sekreto/plugins/aws.ex",
+                  "Sekreto.Plugins.Aws.awssecrets": "lib/projectname/feature/secrets/sekreto/plugins/aws.ex"
+                },
+                "go": {
+                  "aws.Params": "feature/secrets/plugins/aws/aws.go",
+                  "aws.Secrets": "feature/secrets/plugins/aws/aws.go"
+                },
+                "haskell": {
+                  "Aws.awsparams": "src/feature/secrets/sekreto/plugins/Aws.hs",
+                  "Aws.awssecrets": "src/feature/secrets/sekreto/plugins/Aws.hs"
+                },
+                "java": {
+                  "Aws.PARAMS": "feature/secrets/sekreto/plugins/Aws.java",
+                  "Aws.SECRETS": "feature/secrets/sekreto/plugins/Aws.java"
+                },
+                "js": {
+                  "awsparams": "src/feature/secrets/sekreto/plugins/aws.js",
+                  "awssecrets": "src/feature/secrets/sekreto/plugins/aws.js"
+                },
+                "kotlin": {
+                  "awsparams": "feature/secrets/sekreto/plugins/Aws.kt",
+                  "awssecrets": "feature/secrets/sekreto/plugins/Aws.kt"
+                },
+                "lean": {
+                  "Sekreto.awsparams": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Aws.lean",
+                  "Sekreto.awssecrets": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Aws.lean"
+                },
+                "lua": {
+                  "awsparams": "feature/secrets/sekreto/plugins/aws.lua",
+                  "awssecrets": "feature/secrets/sekreto/plugins/aws.lua"
+                },
+                "ocaml": {
+                  "Aws.paramsplugin": "feature/secrets/plugins/aws.ml",
+                  "Aws.secretsplugin": "feature/secrets/plugins/aws.ml"
+                },
+                "perl": {
+                  "awsparams": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Aws.pm",
+                  "awssecrets": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Aws.pm"
+                },
+                "php": {
+                  "awsparams": "feature/secrets/sekreto/plugins/aws.php",
+                  "awssecrets": "feature/secrets/sekreto/plugins/aws.php"
+                },
+                "py": {
+                  "awsparams": "pkg/feature/secrets/voxgig_sekreto/plugins/aws.py",
+                  "awssecrets": "pkg/feature/secrets/voxgig_sekreto/plugins/aws.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::AWSPARAMS": "feature/secrets/voxgig_sekreto/plugins/aws.rb",
+                  "VoxgigSekreto::Plugins::AWSSECRETS": "feature/secrets/voxgig_sekreto/plugins/aws.rb"
+                },
+                "rust": {
+                  "aws::params": "feature/secrets/plugins/aws.rs",
+                  "aws::secrets": "feature/secrets/plugins/aws.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.awsparams": "feature/secrets/sekreto/plugins/Aws.scala",
+                  "com.voxgig.sekreto.plugins.awssecrets": "feature/secrets/sekreto/plugins/Aws.scala"
+                },
+                "swift": {
+                  "awsparams": "Sources/ProjectNameSDK/feature/secrets/plugins/Aws.swift",
+                  "awssecrets": "Sources/ProjectNameSDK/feature/secrets/plugins/Aws.swift"
+                },
+                "ts": {
+                  "awsparams": "src/feature/secrets/sekreto/plugins/aws.ts",
+                  "awssecrets": "src/feature/secrets/sekreto/plugins/aws.ts"
+                },
+                "zig": {
+                  "awsparams": "feature/secrets/plugins/aws.zig",
+                  "awssecrets": "feature/secrets/plugins/aws.zig"
+                }
+              },
+              "deps": {},
+              "name": "aws",
+              "needs": {
+                "crypto": true,
+                "fetch": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/aws.ts",
+                "src/feature/secrets/sekreto/plugins/sigv4.ts",
+                "feature/secrets/plugins/aws/aws.go",
+                "feature/secrets/plugins/aws/sigv4.go",
+                "feature/secrets/plugins/aws.rs",
+                "feature/secrets/plugins/aws/sigv4.rs",
+                "feature/secrets/plugins/aws/crypto.rs",
+                "feature/secrets/voxgig_sekreto/plugins/aws.py",
+                "feature/secrets/voxgig_sekreto/plugins/sigv4.py",
+                "src/feature/secrets/sekreto/plugins/aws.js",
+                "src/feature/secrets/sekreto/plugins/sigv4.js",
+                "feature/secrets/voxgig_sekreto/plugins/aws.rb",
+                "feature/secrets/voxgig_sekreto/plugins/sigv4.rb",
+                "feature/secrets/sekreto/plugins/aws.php",
+                "feature/secrets/sekreto/plugins/sigv4.php",
+                "feature/secrets/plugins/Aws.cs",
+                "feature/secrets/plugins/Sigv4.cs",
+                "feature/secrets/sekreto/plugins/Aws.java",
+                "feature/secrets/sekreto/plugins/Aws.scala",
+                "feature/secrets/sekreto/plugins/Aws.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Aws.pm",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Sigv4.pm",
+                "lib/feature/secrets/sekreto/plugins/aws.dart",
+                "lib/feature/secrets/sekreto/plugins/sigv4.dart",
+                "lib/feature/secrets/sekreto/plugins/crypto.dart",
+                "feature/secrets/voxgig/sekreto/plugins/aws.clj",
+                "feature/secrets/voxgig/sekreto/plugins/sigv4.clj",
+                "feature/secrets/sekreto/plugins/aws.ex",
+                "feature/secrets/sekreto/plugins/sigv4.ex",
+                "feature/secrets/plugins/Aws.swift",
+                "feature/secrets/plugins/Sigv4.swift",
+                "feature/secrets/plugins/Crypto.swift",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Aws.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Sigv4.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Crypto.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Clock.lean",
+                "src/feature/secrets/sekreto/plugins/Aws.hs",
+                "src/feature/secrets/sekreto/plugins/Sigv4.hs",
+                "src/feature/secrets/sekreto/plugins/Crypto.hs",
+                "feature/secrets/plugins/aws.c",
+                "feature/secrets/plugins/sigv4.c",
+                "feature/secrets/plugins/sha256.c",
+                "feature/secrets/sekreto/plugins/aws.lua",
+                "feature/secrets/sekreto/plugins/sigv4.lua",
+                "feature/secrets/plugins/aws.zig",
+                "feature/secrets/plugins/sigv4.zig",
+                "feature/secrets/plugins/aws.ml",
+                "feature/secrets/plugins/Aws.cpp",
+                "feature/secrets/plugins/Aws.hpp",
+                "feature/secrets/plugins/Sigv4.cpp",
+                "feature/secrets/plugins/Sigv4.hpp"
+              ],
+              "stub": {},
+              "title": "AWS Secrets Manager and Parameter Store (SigV4 signing)"
+            },
+            "cloud": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_azuresecrets": "feature/secrets/plugins/azuresecrets.c",
+                  "sek_plugin_gcpsecrets": "feature/secrets/plugins/gcpsecrets.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.azuresecrets/azuresecrets": "feature/secrets/voxgig/sekreto/plugins/azuresecrets.clj",
+                  "voxgig.sekreto.plugins.gcpsecrets/gcpsecrets": "feature/secrets/voxgig/sekreto/plugins/gcpsecrets.clj"
+                },
+                "cpp": {
+                  "azuresecrets": "feature/secrets/plugins/Azuresecrets.cpp",
+                  "gcpsecrets": "feature/secrets/plugins/Gcpsecrets.cpp"
+                },
+                "csharp": {
+                  "AzureSecrets.Plugin": "feature/secrets/plugins/AzureSecrets.cs",
+                  "GcpSecrets.Plugin": "feature/secrets/plugins/GcpSecrets.cs"
+                },
+                "dart": {
+                  "azuresecrets": "lib/feature/secrets/sekreto/plugins/azuresecrets.dart",
+                  "gcpsecrets": "lib/feature/secrets/sekreto/plugins/gcpsecrets.dart"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Azuresecrets.azuresecrets": "lib/projectname/feature/secrets/sekreto/plugins/azuresecrets.ex",
+                  "Sekreto.Plugins.Gcpsecrets.gcpsecrets": "lib/projectname/feature/secrets/sekreto/plugins/gcpsecrets.ex"
+                },
+                "go": {
+                  "azuresecrets.Plugin": "feature/secrets/plugins/azuresecrets/azuresecrets.go",
+                  "gcpsecrets.Plugin": "feature/secrets/plugins/gcpsecrets/gcpsecrets.go"
+                },
+                "haskell": {
+                  "Azuresecrets.azuresecrets": "src/feature/secrets/sekreto/plugins/Azuresecrets.hs",
+                  "Gcpsecrets.gcpsecrets": "src/feature/secrets/sekreto/plugins/Gcpsecrets.hs"
+                },
+                "java": {
+                  "Azuresecrets.PLUGIN": "feature/secrets/sekreto/plugins/Azuresecrets.java",
+                  "Gcpsecrets.PLUGIN": "feature/secrets/sekreto/plugins/Gcpsecrets.java"
+                },
+                "js": {
+                  "azuresecrets": "src/feature/secrets/sekreto/plugins/azuresecrets.js",
+                  "gcpsecrets": "src/feature/secrets/sekreto/plugins/gcpsecrets.js"
+                },
+                "kotlin": {
+                  "azuresecrets": "feature/secrets/sekreto/plugins/Azuresecrets.kt",
+                  "gcpsecrets": "feature/secrets/sekreto/plugins/Gcpsecrets.kt"
+                },
+                "lean": {
+                  "Sekreto.azuresecrets": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Azuresecrets.lean",
+                  "Sekreto.gcpsecrets": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Gcpsecrets.lean"
+                },
+                "lua": {
+                  "azuresecrets": "feature/secrets/sekreto/plugins/azuresecrets.lua",
+                  "gcpsecrets": "feature/secrets/sekreto/plugins/gcpsecrets.lua"
+                },
+                "ocaml": {
+                  "Azuresecrets.plugin": "feature/secrets/plugins/azuresecrets.ml",
+                  "Gcpsecrets.plugin": "feature/secrets/plugins/gcpsecrets.ml"
+                },
+                "perl": {
+                  "azuresecrets": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Azuresecrets.pm",
+                  "gcpsecrets": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Gcpsecrets.pm"
+                },
+                "php": {
+                  "azuresecrets": "feature/secrets/sekreto/plugins/azuresecrets.php",
+                  "gcpsecrets": "feature/secrets/sekreto/plugins/gcpsecrets.php"
+                },
+                "py": {
+                  "azuresecrets": "pkg/feature/secrets/voxgig_sekreto/plugins/azuresecrets.py",
+                  "gcpsecrets": "pkg/feature/secrets/voxgig_sekreto/plugins/gcpsecrets.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::AZURESECRETS": "feature/secrets/voxgig_sekreto/plugins/azuresecrets.rb",
+                  "VoxgigSekreto::Plugins::GCPSECRETS": "feature/secrets/voxgig_sekreto/plugins/gcpsecrets.rb"
+                },
+                "rust": {
+                  "azuresecrets::plugin": "feature/secrets/plugins/azuresecrets.rs",
+                  "gcpsecrets::plugin": "feature/secrets/plugins/gcpsecrets.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.azuresecrets": "feature/secrets/sekreto/plugins/Azuresecrets.scala",
+                  "com.voxgig.sekreto.plugins.gcpsecrets": "feature/secrets/sekreto/plugins/Gcpsecrets.scala"
+                },
+                "swift": {
+                  "azuresecrets": "Sources/ProjectNameSDK/feature/secrets/plugins/Azuresecrets.swift",
+                  "gcpsecrets": "Sources/ProjectNameSDK/feature/secrets/plugins/Gcpsecrets.swift"
+                },
+                "ts": {
+                  "azuresecrets": "src/feature/secrets/sekreto/plugins/azuresecrets.ts",
+                  "gcpsecrets": "src/feature/secrets/sekreto/plugins/gcpsecrets.ts"
+                },
+                "zig": {
+                  "azuresecrets": "feature/secrets/plugins/azuresecrets.zig",
+                  "gcpsecrets": "feature/secrets/plugins/gcpsecrets.zig"
+                }
+              },
+              "deps": {},
+              "name": "cloud",
+              "needs": {
+                "fetch": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/gcpsecrets.ts",
+                "src/feature/secrets/sekreto/plugins/azuresecrets.ts",
+                "feature/secrets/plugins/gcpsecrets/gcpsecrets.go",
+                "feature/secrets/plugins/azuresecrets/azuresecrets.go",
+                "feature/secrets/plugins/gcpsecrets.rs",
+                "feature/secrets/plugins/azuresecrets.rs",
+                "feature/secrets/voxgig_sekreto/plugins/gcpsecrets.py",
+                "feature/secrets/voxgig_sekreto/plugins/azuresecrets.py",
+                "src/feature/secrets/sekreto/plugins/gcpsecrets.js",
+                "src/feature/secrets/sekreto/plugins/azuresecrets.js",
+                "feature/secrets/voxgig_sekreto/plugins/gcpsecrets.rb",
+                "feature/secrets/voxgig_sekreto/plugins/azuresecrets.rb",
+                "feature/secrets/sekreto/plugins/gcpsecrets.php",
+                "feature/secrets/sekreto/plugins/azuresecrets.php",
+                "feature/secrets/plugins/GcpSecrets.cs",
+                "feature/secrets/plugins/AzureSecrets.cs",
+                "feature/secrets/sekreto/plugins/Gcpsecrets.java",
+                "feature/secrets/sekreto/plugins/Azuresecrets.java",
+                "feature/secrets/sekreto/plugins/Gcpsecrets.scala",
+                "feature/secrets/sekreto/plugins/Azuresecrets.scala",
+                "feature/secrets/sekreto/plugins/Gcpsecrets.kt",
+                "feature/secrets/sekreto/plugins/Azuresecrets.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Gcpsecrets.pm",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Azuresecrets.pm",
+                "lib/feature/secrets/sekreto/plugins/gcpsecrets.dart",
+                "lib/feature/secrets/sekreto/plugins/azuresecrets.dart",
+                "feature/secrets/sekreto/plugins/gcpsecrets.ex",
+                "feature/secrets/sekreto/plugins/azuresecrets.ex",
+                "feature/secrets/voxgig/sekreto/plugins/gcpsecrets.clj",
+                "feature/secrets/voxgig/sekreto/plugins/azuresecrets.clj",
+                "feature/secrets/plugins/Gcpsecrets.swift",
+                "feature/secrets/plugins/Azuresecrets.swift",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Gcpsecrets.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Azuresecrets.lean",
+                "src/feature/secrets/sekreto/plugins/Gcpsecrets.hs",
+                "src/feature/secrets/sekreto/plugins/Azuresecrets.hs",
+                "feature/secrets/plugins/gcpsecrets.c",
+                "feature/secrets/plugins/azuresecrets.c",
+                "feature/secrets/sekreto/plugins/gcpsecrets.lua",
+                "feature/secrets/sekreto/plugins/azuresecrets.lua",
+                "feature/secrets/plugins/gcpsecrets.zig",
+                "feature/secrets/plugins/azuresecrets.zig",
+                "feature/secrets/plugins/gcpsecrets.ml",
+                "feature/secrets/plugins/azuresecrets.ml",
+                "feature/secrets/plugins/Gcpsecrets.cpp",
+                "feature/secrets/plugins/Gcpsecrets.hpp",
+                "feature/secrets/plugins/Azuresecrets.cpp",
+                "feature/secrets/plugins/Azuresecrets.hpp"
+              ],
+              "stub": {},
+              "title": "GCP Secret Manager and Azure Key Vault"
+            },
+            "minivault": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_minivault": "feature/secrets/plugins/minivault.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.minivault/minivault": "feature/secrets/voxgig/sekreto/plugins/minivault.clj"
+                },
+                "cpp": {
+                  "minivault": "feature/secrets/plugins/Minivault.cpp"
+                },
+                "csharp": {
+                  "MiniVault.Plugin": "feature/secrets/plugins/MiniVault.cs"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Minivault.minivault": "lib/projectname/feature/secrets/sekreto/plugins/minivault.ex"
+                },
+                "go": {
+                  "minivault.Plugin": "feature/secrets/plugins/minivault/minivault.go"
+                },
+                "haskell": {
+                  "Minivault.minivault": "src/feature/secrets/sekreto/plugins/Minivault.hs"
+                },
+                "java": {
+                  "Minivault.PLUGIN": "feature/secrets/sekreto/plugins/Minivault.java"
+                },
+                "js": {
+                  "minivault": "src/feature/secrets/sekreto/plugins/minivault.js"
+                },
+                "kotlin": {
+                  "minivault": "feature/secrets/sekreto/plugins/Minivault.kt"
+                },
+                "lua": {
+                  "minivault": "feature/secrets/sekreto/plugins/minivault.lua"
+                },
+                "ocaml": {
+                  "Minivault.plugin": "feature/secrets/plugins/minivault.ml"
+                },
+                "perl": {
+                  "minivault": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Minivault.pm"
+                },
+                "php": {
+                  "minivault": "feature/secrets/sekreto/plugins/minivault.php"
+                },
+                "py": {
+                  "minivault": "pkg/feature/secrets/voxgig_sekreto/plugins/minivault.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::MINIVAULT": "feature/secrets/voxgig_sekreto/plugins/minivault.rb"
+                },
+                "rust": {
+                  "minivault::minivault": "feature/secrets/plugins/minivault.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.minivault": "feature/secrets/sekreto/plugins/Minivault.scala"
+                },
+                "ts": {
+                  "minivault": "src/feature/secrets/sekreto/plugins/minivault.ts"
+                },
+                "zig": {
+                  "minivault": "feature/secrets/plugins/minivault.zig"
+                }
+              },
+              "deps": {
+                "rust": {
+                  "ring": {
+                    "active": true,
+                    "version": "0.17"
+                  }
+                }
+              },
+              "name": "minivault",
+              "needs": {
+                "crypto": true,
+                "fs": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/minivault.ts",
+                "src/feature/secrets/sekreto/plugins/minivault.js",
+                "pkg/feature/secrets/voxgig_sekreto/plugins/minivault.py",
+                "feature/secrets/voxgig_sekreto/plugins/minivault.rb",
+                "feature/secrets/sekreto/plugins/minivault.php",
+                "feature/secrets/plugins/minivault/minivault.go",
+                "feature/secrets/plugins/minivault/format.go",
+                "feature/secrets/plugins/minivault.rs",
+                "feature/secrets/plugins/minivault/format.rs",
+                "feature/secrets/plugins/MiniVault.cs",
+                "feature/secrets/sekreto/plugins/Minivault.java",
+                "feature/secrets/sekreto/plugins/Minivault.scala",
+                "feature/secrets/sekreto/plugins/Minivault.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Minivault.pm",
+                "feature/secrets/plugins/minivault.c",
+                "feature/secrets/plugins/Minivault.cpp",
+                "feature/secrets/plugins/Minivault.hpp",
+                "feature/secrets/voxgig/sekreto/plugins/minivault.clj",
+                "lib/projectname/feature/secrets/sekreto/plugins/minivault.ex",
+                "feature/secrets/sekreto/plugins/minivault.lua",
+                "feature/secrets/native/sekretovault.c",
+                "feature/secrets/plugins/minivault.ml",
+                "feature/secrets/plugins/minivault_stubs.c",
+                "feature/secrets/plugins/minivault.zig",
+                "src/feature/secrets/sekreto/plugins/Minivault.hs",
+                "src/feature/secrets/sekreto/plugins/minivault.c"
+              ],
+              "stub": {
+                "haskell": [
+                  "src/feature/secrets/sekreto/plugins/minivault.c"
+                ],
+                "lua": [
+                  "feature/secrets/native/sekretovault.c"
+                ],
+                "ocaml": [
+                  "feature/secrets/plugins/minivault_stubs.c"
+                ]
+              },
+              "title": "The local encrypted vault (AES-256-GCM, one file)"
+            },
+            "saas": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_doppler": "feature/secrets/plugins/doppler.c",
+                  "sek_plugin_infisical": "feature/secrets/plugins/infisical.c",
+                  "sek_plugin_onepassword": "feature/secrets/plugins/onepassword.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.doppler/doppler": "feature/secrets/voxgig/sekreto/plugins/doppler.clj",
+                  "voxgig.sekreto.plugins.infisical/infisical": "feature/secrets/voxgig/sekreto/plugins/infisical.clj",
+                  "voxgig.sekreto.plugins.onepassword/onepassword": "feature/secrets/voxgig/sekreto/plugins/onepassword.clj"
+                },
+                "cpp": {
+                  "doppler": "feature/secrets/plugins/Doppler.cpp",
+                  "infisical": "feature/secrets/plugins/Infisical.cpp",
+                  "onepassword": "feature/secrets/plugins/Onepassword.cpp"
+                },
+                "csharp": {
+                  "Doppler.Plugin": "feature/secrets/plugins/Doppler.cs",
+                  "Infisical.Plugin": "feature/secrets/plugins/Infisical.cs",
+                  "OnePassword.Plugin": "feature/secrets/plugins/OnePassword.cs"
+                },
+                "dart": {
+                  "doppler": "lib/feature/secrets/sekreto/plugins/doppler.dart",
+                  "infisical": "lib/feature/secrets/sekreto/plugins/infisical.dart",
+                  "onepassword": "lib/feature/secrets/sekreto/plugins/onepassword.dart"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Doppler.doppler": "lib/projectname/feature/secrets/sekreto/plugins/doppler.ex",
+                  "Sekreto.Plugins.Infisical.infisical": "lib/projectname/feature/secrets/sekreto/plugins/infisical.ex",
+                  "Sekreto.Plugins.Onepassword.onepassword": "lib/projectname/feature/secrets/sekreto/plugins/onepassword.ex"
+                },
+                "go": {
+                  "doppler.Plugin": "feature/secrets/plugins/doppler/doppler.go",
+                  "infisical.Plugin": "feature/secrets/plugins/infisical/infisical.go",
+                  "onepassword.Plugin": "feature/secrets/plugins/onepassword/onepassword.go"
+                },
+                "haskell": {
+                  "Doppler.doppler": "src/feature/secrets/sekreto/plugins/Doppler.hs",
+                  "Infisical.infisical": "src/feature/secrets/sekreto/plugins/Infisical.hs",
+                  "Onepassword.onepassword": "src/feature/secrets/sekreto/plugins/Onepassword.hs"
+                },
+                "java": {
+                  "Doppler.PLUGIN": "feature/secrets/sekreto/plugins/Doppler.java",
+                  "Infisical.PLUGIN": "feature/secrets/sekreto/plugins/Infisical.java",
+                  "Onepassword.PLUGIN": "feature/secrets/sekreto/plugins/Onepassword.java"
+                },
+                "js": {
+                  "doppler": "src/feature/secrets/sekreto/plugins/doppler.js",
+                  "infisical": "src/feature/secrets/sekreto/plugins/infisical.js",
+                  "onepassword": "src/feature/secrets/sekreto/plugins/onepassword.js"
+                },
+                "kotlin": {
+                  "doppler": "feature/secrets/sekreto/plugins/Doppler.kt",
+                  "infisical": "feature/secrets/sekreto/plugins/Infisical.kt",
+                  "onepassword": "feature/secrets/sekreto/plugins/Onepassword.kt"
+                },
+                "lean": {
+                  "Sekreto.doppler": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Doppler.lean",
+                  "Sekreto.infisical": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Infisical.lean",
+                  "Sekreto.onepassword": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Onepassword.lean"
+                },
+                "lua": {
+                  "doppler": "feature/secrets/sekreto/plugins/doppler.lua",
+                  "infisical": "feature/secrets/sekreto/plugins/infisical.lua",
+                  "onepassword": "feature/secrets/sekreto/plugins/onepassword.lua"
+                },
+                "ocaml": {
+                  "Doppler.plugin": "feature/secrets/plugins/doppler.ml",
+                  "Infisical.plugin": "feature/secrets/plugins/infisical.ml",
+                  "Onepassword.plugin": "feature/secrets/plugins/onepassword.ml"
+                },
+                "perl": {
+                  "doppler": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Doppler.pm",
+                  "infisical": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Infisical.pm",
+                  "onepassword": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Onepassword.pm"
+                },
+                "php": {
+                  "doppler": "feature/secrets/sekreto/plugins/doppler.php",
+                  "infisical": "feature/secrets/sekreto/plugins/infisical.php",
+                  "onepassword": "feature/secrets/sekreto/plugins/onepassword.php"
+                },
+                "py": {
+                  "doppler": "pkg/feature/secrets/voxgig_sekreto/plugins/doppler.py",
+                  "infisical": "pkg/feature/secrets/voxgig_sekreto/plugins/infisical.py",
+                  "onepassword": "pkg/feature/secrets/voxgig_sekreto/plugins/onepassword.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::DOPPLER": "feature/secrets/voxgig_sekreto/plugins/doppler.rb",
+                  "VoxgigSekreto::Plugins::INFISICAL": "feature/secrets/voxgig_sekreto/plugins/infisical.rb",
+                  "VoxgigSekreto::Plugins::ONEPASSWORD": "feature/secrets/voxgig_sekreto/plugins/onepassword.rb"
+                },
+                "rust": {
+                  "doppler::plugin": "feature/secrets/plugins/doppler.rs",
+                  "infisical::plugin": "feature/secrets/plugins/infisical.rs",
+                  "onepassword::plugin": "feature/secrets/plugins/onepassword.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.doppler": "feature/secrets/sekreto/plugins/Doppler.scala",
+                  "com.voxgig.sekreto.plugins.infisical": "feature/secrets/sekreto/plugins/Infisical.scala",
+                  "com.voxgig.sekreto.plugins.onepassword": "feature/secrets/sekreto/plugins/Onepassword.scala"
+                },
+                "swift": {
+                  "doppler": "Sources/ProjectNameSDK/feature/secrets/plugins/Doppler.swift",
+                  "infisical": "Sources/ProjectNameSDK/feature/secrets/plugins/Infisical.swift",
+                  "onepassword": "Sources/ProjectNameSDK/feature/secrets/plugins/Onepassword.swift"
+                },
+                "ts": {
+                  "doppler": "src/feature/secrets/sekreto/plugins/doppler.ts",
+                  "infisical": "src/feature/secrets/sekreto/plugins/infisical.ts",
+                  "onepassword": "src/feature/secrets/sekreto/plugins/onepassword.ts"
+                },
+                "zig": {
+                  "doppler": "feature/secrets/plugins/doppler.zig",
+                  "infisical": "feature/secrets/plugins/infisical.zig",
+                  "onepassword": "feature/secrets/plugins/onepassword.zig"
+                }
+              },
+              "deps": {},
+              "name": "saas",
+              "needs": {
+                "fetch": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/onepassword.ts",
+                "src/feature/secrets/sekreto/plugins/doppler.ts",
+                "src/feature/secrets/sekreto/plugins/infisical.ts",
+                "feature/secrets/plugins/onepassword/onepassword.go",
+                "feature/secrets/plugins/doppler/doppler.go",
+                "feature/secrets/plugins/infisical/infisical.go",
+                "feature/secrets/plugins/onepassword.rs",
+                "feature/secrets/plugins/doppler.rs",
+                "feature/secrets/plugins/infisical.rs",
+                "feature/secrets/voxgig_sekreto/plugins/onepassword.py",
+                "feature/secrets/voxgig_sekreto/plugins/doppler.py",
+                "feature/secrets/voxgig_sekreto/plugins/infisical.py",
+                "src/feature/secrets/sekreto/plugins/onepassword.js",
+                "src/feature/secrets/sekreto/plugins/doppler.js",
+                "src/feature/secrets/sekreto/plugins/infisical.js",
+                "feature/secrets/voxgig_sekreto/plugins/onepassword.rb",
+                "feature/secrets/voxgig_sekreto/plugins/doppler.rb",
+                "feature/secrets/voxgig_sekreto/plugins/infisical.rb",
+                "feature/secrets/sekreto/plugins/onepassword.php",
+                "feature/secrets/sekreto/plugins/doppler.php",
+                "feature/secrets/sekreto/plugins/infisical.php",
+                "feature/secrets/plugins/OnePassword.cs",
+                "feature/secrets/plugins/Doppler.cs",
+                "feature/secrets/plugins/Infisical.cs",
+                "feature/secrets/sekreto/plugins/Onepassword.java",
+                "feature/secrets/sekreto/plugins/Doppler.java",
+                "feature/secrets/sekreto/plugins/Infisical.java",
+                "feature/secrets/sekreto/plugins/Onepassword.scala",
+                "feature/secrets/sekreto/plugins/Doppler.scala",
+                "feature/secrets/sekreto/plugins/Infisical.scala",
+                "feature/secrets/sekreto/plugins/Onepassword.kt",
+                "feature/secrets/sekreto/plugins/Doppler.kt",
+                "feature/secrets/sekreto/plugins/Infisical.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Onepassword.pm",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Doppler.pm",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Infisical.pm",
+                "lib/feature/secrets/sekreto/plugins/onepassword.dart",
+                "lib/feature/secrets/sekreto/plugins/doppler.dart",
+                "lib/feature/secrets/sekreto/plugins/infisical.dart",
+                "feature/secrets/voxgig/sekreto/plugins/onepassword.clj",
+                "feature/secrets/voxgig/sekreto/plugins/doppler.clj",
+                "feature/secrets/voxgig/sekreto/plugins/infisical.clj",
+                "feature/secrets/sekreto/plugins/onepassword.ex",
+                "feature/secrets/sekreto/plugins/doppler.ex",
+                "feature/secrets/sekreto/plugins/infisical.ex",
+                "feature/secrets/plugins/Onepassword.swift",
+                "feature/secrets/plugins/Doppler.swift",
+                "feature/secrets/plugins/Infisical.swift",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Onepassword.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Doppler.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Infisical.lean",
+                "src/feature/secrets/sekreto/plugins/Onepassword.hs",
+                "src/feature/secrets/sekreto/plugins/Doppler.hs",
+                "src/feature/secrets/sekreto/plugins/Infisical.hs",
+                "feature/secrets/plugins/onepassword.c",
+                "feature/secrets/plugins/doppler.c",
+                "feature/secrets/plugins/infisical.c",
+                "feature/secrets/sekreto/plugins/onepassword.lua",
+                "feature/secrets/sekreto/plugins/doppler.lua",
+                "feature/secrets/sekreto/plugins/infisical.lua",
+                "feature/secrets/plugins/onepassword.zig",
+                "feature/secrets/plugins/doppler.zig",
+                "feature/secrets/plugins/infisical.zig",
+                "feature/secrets/plugins/onepassword.ml",
+                "feature/secrets/plugins/doppler.ml",
+                "feature/secrets/plugins/infisical.ml",
+                "feature/secrets/plugins/Onepassword.cpp",
+                "feature/secrets/plugins/Onepassword.hpp",
+                "feature/secrets/plugins/Doppler.cpp",
+                "feature/secrets/plugins/Doppler.hpp",
+                "feature/secrets/plugins/Infisical.cpp",
+                "feature/secrets/plugins/Infisical.hpp"
+              ],
+              "stub": {},
+              "title": "1Password, Doppler and Infisical"
+            },
+            "secretspec": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_secretspec": "feature/secrets/plugins/secretspec.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.secretspec/secretspec": "feature/secrets/voxgig/sekreto/plugins/secretspec.clj"
+                },
+                "cpp": {
+                  "secretspec": "feature/secrets/plugins/Secretspec.cpp"
+                },
+                "csharp": {
+                  "SecretSpec.Plugin": "feature/secrets/plugins/SecretSpec.cs"
+                },
+                "dart": {
+                  "secretspec": "lib/feature/secrets/sekreto/plugins/secretspec.dart"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Secretspec.secretspec": "lib/projectname/feature/secrets/sekreto/plugins/secretspec.ex"
+                },
+                "go": {
+                  "secretspec.Plugin": "feature/secrets/plugins/secretspec/secretspec.go"
+                },
+                "haskell": {
+                  "Secretspec.secretspec": "src/feature/secrets/sekreto/plugins/Secretspec.hs"
+                },
+                "java": {
+                  "Secretspec.PLUGIN": "feature/secrets/sekreto/plugins/Secretspec.java"
+                },
+                "js": {
+                  "secretspec": "src/feature/secrets/sekreto/plugins/secretspec.js"
+                },
+                "kotlin": {
+                  "secretspec": "feature/secrets/sekreto/plugins/Secretspec.kt"
+                },
+                "lean": {
+                  "Sekreto.secretspec": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Secretspec.lean"
+                },
+                "lua": {
+                  "secretspec": "feature/secrets/sekreto/plugins/secretspec.lua"
+                },
+                "ocaml": {
+                  "Secretspec.plugin": "feature/secrets/plugins/secretspec.ml"
+                },
+                "perl": {
+                  "secretspec": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Secretspec.pm"
+                },
+                "php": {
+                  "secretspec": "feature/secrets/sekreto/plugins/secretspec.php"
+                },
+                "py": {
+                  "secretspec": "pkg/feature/secrets/voxgig_sekreto/plugins/secretspec.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::SECRETSPEC": "feature/secrets/voxgig_sekreto/plugins/secretspec.rb"
+                },
+                "rust": {
+                  "secretspec::plugin": "feature/secrets/plugins/secretspec.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.secretspec": "feature/secrets/sekreto/plugins/Secretspec.scala"
+                },
+                "swift": {
+                  "secretspec": "Sources/ProjectNameSDK/feature/secrets/plugins/Secretspec.swift"
+                },
+                "ts": {
+                  "secretspec": "src/feature/secrets/sekreto/plugins/secretspec.ts"
+                },
+                "zig": {
+                  "secretspec": "feature/secrets/plugins/secretspec.zig"
+                }
+              },
+              "deps": {},
+              "name": "secretspec",
+              "needs": {
+                "fs": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/secretspec.ts",
+                "feature/secrets/plugins/secretspec/secretspec.go",
+                "feature/secrets/plugins/secretspec.rs",
+                "feature/secrets/voxgig_sekreto/plugins/secretspec.py",
+                "src/feature/secrets/sekreto/plugins/secretspec.js",
+                "feature/secrets/voxgig_sekreto/plugins/secretspec.rb",
+                "feature/secrets/sekreto/plugins/secretspec.php",
+                "feature/secrets/plugins/SecretSpec.cs",
+                "feature/secrets/sekreto/plugins/Secretspec.java",
+                "feature/secrets/sekreto/plugins/Secretspec.scala",
+                "feature/secrets/sekreto/plugins/Secretspec.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Secretspec.pm",
+                "lib/feature/secrets/sekreto/plugins/secretspec.dart",
+                "feature/secrets/voxgig/sekreto/plugins/secretspec.clj",
+                "feature/secrets/sekreto/plugins/secretspec.ex",
+                "feature/secrets/plugins/Secretspec.swift",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Secretspec.lean",
+                "src/feature/secrets/sekreto/plugins/Secretspec.hs",
+                "feature/secrets/plugins/secretspec.c",
+                "feature/secrets/sekreto/plugins/secretspec.lua",
+                "feature/secrets/plugins/secretspec.zig",
+                "feature/secrets/plugins/secretspec.ml",
+                "feature/secrets/plugins/Secretspec.cpp",
+                "feature/secrets/plugins/Secretspec.hpp"
+              ],
+              "stub": {},
+              "title": "secretspec CLI bridge (child process)"
+            },
+            "vault": {
+              "active": false,
+              "def": {
+                "c": {
+                  "sek_plugin_boru": "feature/secrets/plugins/boru.c",
+                  "sek_plugin_hashicorp": "feature/secrets/plugins/hashicorp.c"
+                },
+                "clojure": {
+                  "voxgig.sekreto.plugins.boru/boru": "feature/secrets/voxgig/sekreto/plugins/boru.clj",
+                  "voxgig.sekreto.plugins.hashicorp/hashicorp": "feature/secrets/voxgig/sekreto/plugins/hashicorp.clj"
+                },
+                "cpp": {
+                  "boru": "feature/secrets/plugins/Boru.cpp",
+                  "hashicorp": "feature/secrets/plugins/Hashicorp.cpp"
+                },
+                "csharp": {
+                  "Boru.Plugin": "feature/secrets/plugins/Boru.cs",
+                  "Hashicorp.Plugin": "feature/secrets/plugins/Hashicorp.cs"
+                },
+                "dart": {
+                  "boru": "lib/feature/secrets/sekreto/plugins/boru.dart",
+                  "hashicorp": "lib/feature/secrets/sekreto/plugins/hashicorp.dart"
+                },
+                "elixir": {
+                  "Sekreto.Plugins.Boru.boru": "lib/projectname/feature/secrets/sekreto/plugins/boru.ex",
+                  "Sekreto.Plugins.Hashicorp.hashicorp": "lib/projectname/feature/secrets/sekreto/plugins/hashicorp.ex"
+                },
+                "go": {
+                  "boru.Plugin": "feature/secrets/plugins/boru/boru.go",
+                  "hashicorp.Plugin": "feature/secrets/plugins/hashicorp/hashicorp.go"
+                },
+                "haskell": {
+                  "Boru.boru": "src/feature/secrets/sekreto/plugins/Boru.hs",
+                  "Hashicorp.hashicorp": "src/feature/secrets/sekreto/plugins/Hashicorp.hs"
+                },
+                "java": {
+                  "Boru.PLUGIN": "feature/secrets/sekreto/plugins/Boru.java",
+                  "Hashicorp.PLUGIN": "feature/secrets/sekreto/plugins/Hashicorp.java"
+                },
+                "js": {
+                  "boru": "src/feature/secrets/sekreto/plugins/boru.js",
+                  "hashicorp": "src/feature/secrets/sekreto/plugins/hashicorp.js"
+                },
+                "kotlin": {
+                  "boru": "feature/secrets/sekreto/plugins/Boru.kt",
+                  "hashicorp": "feature/secrets/sekreto/plugins/Hashicorp.kt"
+                },
+                "lean": {
+                  "Sekreto.boru": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Boru.lean",
+                  "Sekreto.hashicorp": "src/feature/secrets/sekreto/plugins/SekretoPlugins/Hashicorp.lean"
+                },
+                "lua": {
+                  "boru": "feature/secrets/sekreto/plugins/boru.lua",
+                  "hashicorp": "feature/secrets/sekreto/plugins/hashicorp.lua"
+                },
+                "ocaml": {
+                  "Boru.plugin": "feature/secrets/plugins/boru.ml",
+                  "Hashicorp.plugin": "feature/secrets/plugins/hashicorp.ml"
+                },
+                "perl": {
+                  "boru": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Boru.pm",
+                  "hashicorp": "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Hashicorp.pm"
+                },
+                "php": {
+                  "boru": "feature/secrets/sekreto/plugins/boru.php",
+                  "hashicorp": "feature/secrets/sekreto/plugins/hashicorp.php"
+                },
+                "py": {
+                  "boru": "pkg/feature/secrets/voxgig_sekreto/plugins/boru.py",
+                  "hashicorp": "pkg/feature/secrets/voxgig_sekreto/plugins/hashicorp.py"
+                },
+                "rb": {
+                  "VoxgigSekreto::Plugins::BORU": "feature/secrets/voxgig_sekreto/plugins/boru.rb",
+                  "VoxgigSekreto::Plugins::HASHICORP": "feature/secrets/voxgig_sekreto/plugins/hashicorp.rb"
+                },
+                "rust": {
+                  "boru::plugin": "feature/secrets/plugins/boru.rs",
+                  "hashicorp::plugin": "feature/secrets/plugins/hashicorp.rs"
+                },
+                "scala": {
+                  "com.voxgig.sekreto.plugins.boru": "feature/secrets/sekreto/plugins/Boru.scala",
+                  "com.voxgig.sekreto.plugins.hashicorp": "feature/secrets/sekreto/plugins/Hashicorp.scala"
+                },
+                "swift": {
+                  "boru": "Sources/ProjectNameSDK/feature/secrets/plugins/Boru.swift",
+                  "hashicorp": "Sources/ProjectNameSDK/feature/secrets/plugins/Hashicorp.swift"
+                },
+                "ts": {
+                  "boru": "src/feature/secrets/sekreto/plugins/boru.ts",
+                  "hashicorp": "src/feature/secrets/sekreto/plugins/hashicorp.ts"
+                },
+                "zig": {
+                  "boru": "feature/secrets/plugins/boru.zig",
+                  "hashicorp": "feature/secrets/plugins/hashicorp.zig"
+                }
+              },
+              "deps": {},
+              "name": "vault",
+              "needs": {
+                "fetch": true,
+                "fs": true
+              },
+              "path": [
+                "src/feature/secrets/sekreto/plugins/hashicorp.ts",
+                "src/feature/secrets/sekreto/plugins/boru.ts",
+                "feature/secrets/plugins/hashicorp/hashicorp.go",
+                "feature/secrets/plugins/boru/boru.go",
+                "feature/secrets/plugins/hashicorp.rs",
+                "feature/secrets/plugins/boru.rs",
+                "feature/secrets/voxgig_sekreto/plugins/hashicorp.py",
+                "feature/secrets/voxgig_sekreto/plugins/boru.py",
+                "src/feature/secrets/sekreto/plugins/hashicorp.js",
+                "src/feature/secrets/sekreto/plugins/boru.js",
+                "feature/secrets/voxgig_sekreto/plugins/hashicorp.rb",
+                "feature/secrets/voxgig_sekreto/plugins/boru.rb",
+                "feature/secrets/sekreto/plugins/hashicorp.php",
+                "feature/secrets/sekreto/plugins/boru.php",
+                "feature/secrets/plugins/Hashicorp.cs",
+                "feature/secrets/plugins/Boru.cs",
+                "feature/secrets/sekreto/plugins/Hashicorp.java",
+                "feature/secrets/sekreto/plugins/Boru.java",
+                "feature/secrets/sekreto/plugins/Hashicorp.scala",
+                "feature/secrets/sekreto/plugins/Boru.scala",
+                "feature/secrets/sekreto/plugins/Hashicorp.kt",
+                "feature/secrets/sekreto/plugins/Boru.kt",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Hashicorp.pm",
+                "feature/secrets/plugins/Voxgig/Sekreto/Plugins/Boru.pm",
+                "lib/feature/secrets/sekreto/plugins/hashicorp.dart",
+                "lib/feature/secrets/sekreto/plugins/boru.dart",
+                "feature/secrets/sekreto/plugins/hashicorp.ex",
+                "feature/secrets/sekreto/plugins/boru.ex",
+                "feature/secrets/voxgig/sekreto/plugins/hashicorp.clj",
+                "feature/secrets/voxgig/sekreto/plugins/boru.clj",
+                "feature/secrets/plugins/Hashicorp.swift",
+                "feature/secrets/plugins/Boru.swift",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Hashicorp.lean",
+                "src/feature/secrets/sekreto/plugins/SekretoPlugins/Boru.lean",
+                "src/feature/secrets/sekreto/plugins/Hashicorp.hs",
+                "src/feature/secrets/sekreto/plugins/Boru.hs",
+                "feature/secrets/plugins/hashicorp.c",
+                "feature/secrets/plugins/boru.c",
+                "feature/secrets/sekreto/plugins/hashicorp.lua",
+                "feature/secrets/sekreto/plugins/boru.lua",
+                "feature/secrets/plugins/hashicorp.zig",
+                "feature/secrets/plugins/boru.zig",
+                "feature/secrets/plugins/hashicorp.ml",
+                "feature/secrets/plugins/boru.ml",
+                "feature/secrets/plugins/Hashicorp.cpp",
+                "feature/secrets/plugins/Hashicorp.hpp",
+                "feature/secrets/plugins/Boru.cpp",
+                "feature/secrets/plugins/Boru.hpp"
+              ],
+              "stub": {},
+              "title": "HashiCorp Vault and boru"
+            }
+          },
+          "spec": {
+            "authexchange": "exchange"
+          },
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Secrets",
+          "transport": "wrap",
+          "version": "0.1.0"
+        },
+        "test": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false
+            },
+            "optspec": {
+              "binary": "`$MAP`",
+              "entity": "`$MAP`",
+              "net": "`$MAP`"
+            },
+            "strict": true
+          },
+          "description": "In-memory mock transport for testing without a live server",
+          "hook": {
+            "GetData": {
+              "active": true,
+              "await": false
+            },
+            "GetMatch": {
+              "active": true,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": true,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": true,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": true,
+              "await": false
+            },
+            "PreRequest": {
+              "active": true,
+              "await": false
+            },
+            "PreResponse": {
+              "active": true,
+              "await": false
+            },
+            "PreResult": {
+              "active": true,
+              "await": false
+            },
+            "PreSpec": {
+              "active": true,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": true,
+              "await": false
+            },
+            "SetMatch": {
+              "active": true,
+              "await": false
+            }
+          },
+          "name": "test",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "binary": {
+              "desc": "Seed bytes for binary slots, keyed by entity name, then id, then slot name.",
+              "name": ""
+            },
+            "entity": {
+              "desc": "Seed data, keyed by entity name and then by id.",
+              "name": ""
+            },
+            "net": {
+              "desc": "A network simulation, with the options of `netsim`.",
+              "name": ""
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Test transport",
+          "transport": "base",
+          "version": "0.0.1"
+        },
+        "timeout": {
+          "active": true,
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "config": {
+            "options": {
+              "active": false,
+              "ms": 30000
+            },
+            "optspec": {
+              "clearTimer": "`$FUNCTION`",
+              "now": "`$FUNCTION`",
+              "setTimer": "`$FUNCTION`"
+            },
+            "strict": true
+          },
+          "description": "Per-request timeout with transport abort",
+          "hook": {
+            "GetData": {
+              "active": false,
+              "await": false
+            },
+            "GetMatch": {
+              "active": false,
+              "await": false
+            },
+            "PostConstruct": {
+              "active": false,
+              "await": false
+            },
+            "PostConstructEntity": {
+              "active": false,
+              "await": false
+            },
+            "PostOperation": {
+              "active": false,
+              "await": false
+            },
+            "PreDone": {
+              "active": false,
+              "await": false
+            },
+            "PrePoint": {
+              "active": false,
+              "await": false
+            },
+            "PreRequest": {
+              "active": false,
+              "await": false
+            },
+            "PreResponse": {
+              "active": false,
+              "await": false
+            },
+            "PreResult": {
+              "active": false,
+              "await": false
+            },
+            "PreSpec": {
+              "active": false,
+              "await": false
+            },
+            "PreTarget": {
+              "active": false,
+              "await": false
+            },
+            "PreUnexpected": {
+              "active": false,
+              "await": false
+            },
+            "SetData": {
+              "active": false,
+              "await": false
+            },
+            "SetMatch": {
+              "active": false,
+              "await": false
+            }
+          },
+          "name": "timeout",
+          "needs": {},
+          "option": {
+            "active": {
+              "desc": "Whether the feature is on.",
+              "name": ""
+            },
+            "clearTimer": {
+              "desc": "A function that cancels a timer, in place of the platform's.",
+              "name": "timer.clear"
+            },
+            "ms": {
+              "desc": "The deadline, in milliseconds. Zero or less sets none.",
+              "name": ""
+            },
+            "now": {
+              "desc": "A clock to use in place of the system's.",
+              "name": ""
+            },
+            "setTimer": {
+              "desc": "A function that starts a timer, in place of the platform's.",
+              "name": "timer.set"
+            }
+          },
+          "origname": "",
+          "package": "@voxgig/sdkgen",
+          "plugin": {},
+          "spec": {},
+          "target": {
+            "go": {
+              "deps": {}
+            },
+            "go-cli": {
+              "deps": {}
+            },
+            "go-mcp": {
+              "deps": {}
+            },
+            "lua": {
+              "deps": {}
+            },
+            "php": {
+              "deps": {}
+            },
+            "postman": {
+              "deps": {}
+            },
+            "py": {
+              "deps": {}
+            },
+            "rb": {
+              "deps": {}
+            },
+            "ts": {
+              "deps": {}
+            }
+          },
+          "title": "Timeout",
+          "transport": "wrap",
+          "version": "0.0.1"
+        }
+      },
+      "flow": {
+        "BasicClientSecretFlow": {
+          "active": true,
+          "entity": "client_secret",
+          "key$": "BasicClientSecretFlow",
+          "kind": "basic",
+          "name": "BasicClientSecretFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "client_secret_ref01"
+              },
+              "m": {},
+              "o": "create",
+              "s": [],
+              "v": []
+            }
+          ]
+        },
+        "BasicCompletionFlow": {
+          "active": true,
+          "entity": "completion",
+          "key$": "BasicCompletionFlow",
+          "kind": "basic",
+          "name": "BasicCompletionFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "completion_ref01"
+              },
+              "m": {},
+              "o": "create",
+              "s": [],
+              "v": []
+            }
+          ]
+        },
+        "BasicModelFlow": {
+          "active": true,
+          "entity": "model",
+          "key$": "BasicModelFlow",
+          "kind": "basic",
+          "name": "BasicModelFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {},
+              "m": {},
+              "o": "list",
+              "s": [],
+              "v": [
+                {
+                  "apply": "ItemExists",
+                  "def": {
+                    "ref": "model_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicNormalizedMeterEventFlow": {
+          "active": true,
+          "entity": "normalized_meter_event",
+          "key$": "BasicNormalizedMeterEventFlow",
+          "kind": "basic",
+          "name": "BasicNormalizedMeterEventFlow",
+          "param": {},
+          "step": [
+            {
+              "a": false,
+              "d": {},
+              "i": {
+                "ref": "normalized_meter_event_ref01",
+                "srcdatavar": "normalized_meter_event_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-normalized_meter_event_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicOpenapiFlow": {
+          "active": true,
+          "entity": "openapi",
+          "key$": "BasicOpenapiFlow",
+          "kind": "basic",
+          "name": "BasicOpenapiFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "openapi_ref01",
+                "srcdatavar": "openapi_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-openapi_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicProjectFlow": {
+          "active": true,
+          "entity": "project",
+          "key$": "BasicProjectFlow",
+          "kind": "basic",
+          "name": "BasicProjectFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "project_ref01",
+                "srcdatavar": "project_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-project_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicSessionFlow": {
+          "active": true,
+          "entity": "session",
+          "key$": "BasicSessionFlow",
+          "kind": "basic",
+          "name": "BasicSessionFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {},
+              "m": {},
+              "o": "list",
+              "s": [],
+              "v": [
+                {
+                  "apply": "ItemExists",
+                  "def": {
+                    "ref": "session_ref01"
+                  }
+                }
+              ]
+            },
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "session_ref01",
+                "srcdatavar": "session_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {
+                "id": "session01"
+              },
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-session_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "BasicUsageFlow": {
+          "active": true,
+          "entity": "usage",
+          "key$": "BasicUsageFlow",
+          "kind": "basic",
+          "name": "BasicUsageFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "i": {},
+              "m": {},
+              "o": "list",
+              "s": [],
+              "v": [
+                {
+                  "apply": "ItemExists",
+                  "def": {
+                    "ref": "usage_ref01"
+                  }
+                }
+              ]
+            },
+            {
+              "a": true,
+              "d": {},
+              "i": {
+                "ref": "usage_ref01",
+                "srcdatavar": "usage_ref01_data",
+                "suffix": "_dt0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": [
+                {
+                  "apply": "TextFieldMark",
+                  "def": {
+                    "mark": "Mark01-usage_ref01"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "FileNormalizedMeterEventFlow": {
+          "active": true,
+          "entity": "normalized_meter_event",
+          "key$": "FileNormalizedMeterEventFlow",
+          "kind": "file",
+          "name": "FileNormalizedMeterEventFlow",
+          "param": {},
+          "step": [
+            {
+              "a": true,
+              "d": {},
+              "f": [
+                {
+                  "action": "",
+                  "content": "bytes",
+                  "dir": "get",
+                  "via": "slot"
+                }
+              ],
+              "i": {
+                "ref": "normalized_meter_event_ref01",
+                "suffix": "_tf0"
+              },
+              "m": {},
+              "o": "load",
+              "s": [],
+              "v": []
+            }
+          ]
+        }
+      },
+      "http": {
+        "useragent": ""
+      },
+      "info": {
+        "credential": {
+          "none": 1,
+          "optional": 0,
+          "required": 12,
+          "unspecified": 0
+        },
+        "description": "The .wave API, in public beta: the session-based interface to hosted continuous models. `live` sessions are full-duplex conversations with `nemotron-voicechat`, and `transcription` sessions stream speech-to-text with `nemotron-asr-streaming`. Authenticate with the project's API key, `Authorization: Bearer wk_…`. Create API keys in the console. New accounts start with $10 of credit; no card required.",
+        "security": {
+          "in": "header",
+          "name": "x-api-key",
+          "prefix": "",
+          "scheme": "apikey",
+          "type": "apiKey"
+        },
+        "servers": [
+          {
+            "url": "https://api.dotwave.ai"
+          }
+        ],
+        "summary": "The .wave API, in public beta: the session-based interface to hosted continuous models.",
+        "title": ".wave Live API",
+        "version": "v1",
+        "website": "https://dotwave.ai"
+      },
+      "option": {
+        "allow.method": {
+          "active": true,
+          "default": "GET,PUT,POST,PATCH,DELETE,OPTIONS",
+          "desc": "The HTTP methods the client may send, comma-separated.",
+          "group": "policy",
+          "name": "allow.method",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "allow.op": {
+          "active": true,
+          "default": "create,update,patch,load,list,remove,command,direct,graphql",
+          "desc": "The operations the client may call, comma-separated, each an operation key such as `load` or `<entity>.<op>`.",
+          "group": "policy",
+          "name": "allow.op",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "apikey": {
+          "active": true,
+          "default": "",
+          "desc": "The API key the client authenticates with.",
+          "group": "credential",
+          "name": "apikey",
+          "path": "",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth": {
+          "active": true,
+          "desc": "How the client sends its credential, set key by key in the `auth.*` rows. Null sends no credential, even where one is set.",
+          "group": "auth",
+          "name": "auth",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {},
+          "was": [],
+          "when": {
+            "required": {
+              "desc": "How the client sends its credential, set key by key in the `auth.*` rows. Null sends no credential, so a client that calls only endpoints needing none is created without one."
+            }
+          }
+        },
+        "auth.active": {
+          "active": false,
+          "default": true,
+          "desc": "Whether the client sends its credential.",
+          "group": "auth",
+          "name": "auth.active",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth.basic": {
+          "active": true,
+          "default": false,
+          "desc": "Whether the API key is sent as an HTTP Basic credential.",
+          "group": "auth",
+          "name": "auth.basic",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth.in": {
+          "active": true,
+          "default": "",
+          "desc": "Where the credential is sent: `header`, `query` or `cookie`. Empty is the header.",
+          "group": "auth",
+          "name": "auth.in",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth.name": {
+          "active": true,
+          "default": "",
+          "desc": "The header, query parameter or cookie that carries the credential. Empty is the name the API declares.",
+          "group": "auth",
+          "name": "auth.name",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth.prefix": {
+          "active": true,
+          "default": "",
+          "desc": "The scheme word sent before the credential, such as `Bearer`. Empty sends the credential alone.",
+          "group": "auth",
+          "name": "auth.prefix",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "auth.scheme": {
+          "active": true,
+          "default": "",
+          "desc": "The security scheme the client authenticates with, by the name the API declares or by a kind only one scheme has: basic, key or hmac. Empty is the scheme of the server the client uses, else the API's own.",
+          "group": "auth",
+          "name": "auth.scheme",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "base": {
+          "active": true,
+          "default": "http://localhost:8000",
+          "desc": "The base URL every request path is joined to.",
+          "group": "endpoint",
+          "name": "base",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.active": {
+          "active": true,
+          "default": true,
+          "desc": "Whether the client masks credentials in everything it emits.",
+          "group": "redaction",
+          "name": "clean.active",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.hint": {
+          "active": true,
+          "default": "0",
+          "desc": "How many trailing characters of a masked value stay visible.",
+          "group": "redaction",
+          "name": "clean.hint",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.keys": {
+          "active": true,
+          "default": "key,secret,token,refresh,password,passwd,authorization,cookie,credential,signature",
+          "desc": "Field names whose values are masked, comma-separated, matched by containment ignoring case, `-` and `_`.",
+          "group": "redaction",
+          "name": "clean.keys",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.mask": {
+          "active": true,
+          "default": "[redacted]",
+          "desc": "The text that replaces a masked value.",
+          "group": "redaction",
+          "name": "clean.mask",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.min": {
+          "active": true,
+          "default": "4",
+          "desc": "The length of the shortest value the client registers for masking.",
+          "group": "redaction",
+          "name": "clean.min",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "clean.values": {
+          "active": true,
+          "default": "",
+          "desc": "Further values to mask wherever they appear, comma-separated.",
+          "group": "redaction",
+          "name": "clean.values",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "client.id": {
+          "active": false,
+          "default": "",
+          "desc": "The client id an OAuth2 token exchange sends.",
+          "group": "credential",
+          "name": "client.id",
+          "path": "feature.secrets.exchange.clientid",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "client.scope": {
+          "active": false,
+          "default": "",
+          "desc": "The scope an OAuth2 token exchange asks for.",
+          "group": "credential",
+          "name": "client.scope",
+          "path": "feature.secrets.exchange.scope",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "client.secret": {
+          "active": false,
+          "default": "",
+          "desc": "The client secret an OAuth2 token exchange sends.",
+          "group": "credential",
+          "name": "client.secret",
+          "path": "feature.secrets.exchange.clientsecret",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "entity": {
+          "active": true,
+          "desc": "Settings per entity, keyed by entity name.",
+          "group": "extension",
+          "name": "entity",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {
+            "`$CHILD`": {
+              "`$OPEN`": true,
+              "active": false,
+              "alias": {}
+            }
+          },
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "extend": {
+          "active": true,
+          "desc": "Feature instances to add to the client, beside those its options switch on.",
+          "group": "extension",
+          "name": "extend",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": "`$ANY`",
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "feature": {
+          "active": true,
+          "desc": "Settings per feature, keyed by feature name. Each feature lists its own options.",
+          "group": "extension",
+          "name": "feature",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {},
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "headers": {
+          "active": true,
+          "desc": "Headers sent with every request, keyed by header name.",
+          "group": "request",
+          "name": "headers",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {
+            "`$CHILD`": "`$STRING`"
+          },
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "key.id": {
+          "active": false,
+          "default": "",
+          "desc": "The id of the key a request is signed with.",
+          "group": "credential",
+          "name": "key.id",
+          "path": "apikey",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "key.secret": {
+          "active": false,
+          "default": "",
+          "desc": "The secret a request is signed with.",
+          "group": "credential",
+          "name": "key.secret",
+          "path": "secret",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "limit.buffer": {
+          "active": true,
+          "desc": "The most bytes a response body read into memory may hold. Unset, the client allows 16 MiB.",
+          "group": "transport",
+          "name": "limit.buffer",
+          "path": "maxBuffer",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": [
+            "`$NOF`",
+            {
+              "min": 1
+            },
+            "`$NUMBER`",
+            "`$NIL`"
+          ],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "params": {
+          "active": true,
+          "desc": "Default values for path and query parameters, keyed by parameter name. A value given on the call or the entity wins, and an operation never receives a parameter it does not declare.",
+          "group": "request",
+          "name": "params",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {
+            "`$CHILD`": [
+              "`$NOF`",
+              {
+                "min": 1
+              },
+              "`$STRING`",
+              "`$NUMBER`"
+            ]
+          },
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "password": {
+          "active": true,
+          "default": "",
+          "desc": "The API secret: the password sent with the API key as an HTTP Basic credential, or the key a signing scheme signs each request with.",
+          "group": "credential",
+          "name": "password",
+          "path": "secret",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "path.prefix": {
+          "active": true,
+          "default": "",
+          "desc": "A path added before every request path.",
+          "group": "endpoint",
+          "name": "path.prefix",
+          "path": "prefix",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "path.suffix": {
+          "active": true,
+          "default": "",
+          "desc": "A path added after every request path.",
+          "group": "endpoint",
+          "name": "path.suffix",
+          "path": "suffix",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "refresh": {
+          "active": false,
+          "default": "",
+          "desc": "The refresh token an OAuth2 token exchange sends.",
+          "group": "credential",
+          "name": "refresh",
+          "path": "feature.secrets.exchange.refresh",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "server.name": {
+          "active": true,
+          "desc": "The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty `base` wins.",
+          "group": "endpoint",
+          "name": "server.name",
+          "path": "server",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": [
+            "`$NOF`",
+            {
+              "min": 1
+            },
+            "`$STRING`",
+            {
+              "`$CHILD`": ""
+            },
+            "`$NIL`"
+          ],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "server.variable": {
+          "active": false,
+          "desc": "Values for the variables in the base URL, keyed by variable name.",
+          "group": "endpoint",
+          "name": "server.variable",
+          "path": "server",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {
+            "`$CHILD`": "`$STRING`"
+          },
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "system.fetch": {
+          "active": true,
+          "desc": "A transport function the client sends every request through, in place of its own.",
+          "group": "transport",
+          "name": "system.fetch",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": "`$ANY`",
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "system.nonce": {
+          "active": true,
+          "desc": "The nonce a signed request carries. Read in test mode only, to pin a signature.",
+          "group": "transport",
+          "name": "system.nonce",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": [
+            "`$NOF`",
+            {
+              "min": 1
+            },
+            "`$STRING`",
+            "`$NIL`"
+          ],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "system.now": {
+          "active": true,
+          "desc": "The time a signed request is stamped with, in seconds since the epoch. Read in test mode only, to pin a signature.",
+          "group": "transport",
+          "name": "system.now",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": [
+            "`$NOF`",
+            {
+              "min": 1
+            },
+            "`$NUMBER`",
+            "`$NIL`"
+          ],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "test.active": {
+          "active": true,
+          "default": false,
+          "desc": "Whether the client is in test mode.",
+          "group": "transport",
+          "name": "test.active",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "test.entity": {
+          "active": true,
+          "desc": "Test-mode settings, keyed by entity name.",
+          "group": "transport",
+          "name": "test.entity",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {
+            "`$OPEN`": true
+          },
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "tls.ca": {
+          "active": true,
+          "default": "",
+          "desc": "A PEM certificate authority, trusted in place of the system's.",
+          "group": "transport",
+          "name": "tls.ca",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "tls.fingerprint": {
+          "active": true,
+          "default": "",
+          "desc": "The SHA-256 fingerprint of the one server certificate to trust.",
+          "group": "transport",
+          "name": "tls.fingerprint",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "token": {
+          "active": false,
+          "default": "",
+          "desc": "The bearer token the client authenticates with.",
+          "group": "credential",
+          "name": "token",
+          "path": "apikey",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "username": {
+          "active": false,
+          "default": "",
+          "desc": "The user name sent as an HTTP Basic credential.",
+          "group": "credential",
+          "name": "username",
+          "path": "apikey",
+          "required": false,
+          "secret": true,
+          "target": [],
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        },
+        "utility": {
+          "active": true,
+          "desc": "Utilities to use in place of the client's own, keyed by utility name.",
+          "group": "extension",
+          "name": "utility",
+          "path": "",
+          "required": false,
+          "secret": false,
+          "target": [],
+          "type": {},
+          "was": [],
+          "when": {
+            "required": {
+              "desc": ""
+            }
+          }
+        }
+      },
+      "phase": {
+        "build": {
+          "active": true
+        },
+        "top": {
+          "active": true
+        }
+      },
+      "publisher": {
+        "name": "",
+        "official": false,
+        "security": "",
+        "url": ""
+      },
+      "quickdoc": {
+        "optional": "The calls shown here need no credential, though the API also accepts one, as {credential}.",
+        "unspecified": "The API takes a credential, but its definition does not record which calls need it, so the example sets {credential}; without it, the client sends none."
+      },
+      "repo": {
+        "host": "github.com",
+        "path": ""
+      },
+      "target": {
+        "go": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "//"
+          },
+          "consumes": "",
+          "deps": {},
+          "ext": "go",
+          "feature": {
+            "fullset": [
+              "test/feature_test.go"
+            ],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "go",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "",
+              "package": "",
+              "state": "pending",
+              "url": "",
+              "vault": {
+                "alias": "",
+                "env": "",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256",
+              "sha512"
+            ]
+          },
+          "srcfeature": false,
+          "superseded": [
+            "test/runner_test.go",
+            "test/struct_runner_test.go"
+          ],
+          "surface": "",
+          "title": "Go"
+        },
+        "go-cli": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "none"
+          },
+          "comment": {
+            "line": "//"
+          },
+          "consumes": "go",
+          "deps": {},
+          "ext": "go",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": []
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "go-cli",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "phase": {
+            "agentguide": {
+              "active": false
+            },
+            "entity": {
+              "active": false
+            },
+            "feature": {
+              "active": false
+            },
+            "readme": {
+              "active": false
+            },
+            "test": {
+              "active": false
+            }
+          },
+          "provides": {},
+          "publish": {
+            "recipe": false,
+            "registry": {
+              "active": false,
+              "name": "",
+              "package": "",
+              "state": "pending",
+              "url": "",
+              "vault": {
+                "alias": "",
+                "env": "",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "root"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": []
+          },
+          "superseded": [],
+          "surface": "cli",
+          "title": "Go CLI"
+        },
+        "go-mcp": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "none"
+          },
+          "comment": {
+            "line": "//"
+          },
+          "consumes": "go",
+          "deps": {},
+          "ext": "go",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": []
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "go-mcp",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "phase": {
+            "agentguide": {
+              "active": false
+            },
+            "entity": {
+              "active": false
+            },
+            "feature": {
+              "active": false
+            },
+            "readme": {
+              "active": false
+            },
+            "test": {
+              "active": false
+            }
+          },
+          "provides": {},
+          "publish": {
+            "recipe": false,
+            "registry": {
+              "active": false,
+              "name": "",
+              "package": "",
+              "state": "pending",
+              "url": "",
+              "vault": {
+                "alias": "",
+                "env": "",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "root"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": []
+          },
+          "superseded": [],
+          "surface": "mcp",
+          "title": "Go MCP server",
+          "tool": {
+            "write": false
+          }
+        },
+        "lua": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "--"
+          },
+          "consumes": "",
+          "deps": {
+            "dkjson": {
+              "active": true,
+              "kind": "prod",
+              "version": "2.5"
+            }
+          },
+          "ext": "lua",
+          "feature": {
+            "fullset": [
+              "test/feature_test.lua"
+            ],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "clean",
+              "publish"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "lua",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "luarocks",
+              "package": "voxgig-sdk-dotwave-sdk",
+              "state": "pending",
+              "url": "https://luarocks.org",
+              "vault": {
+                "alias": "luarocks",
+                "env": "LUAROCKS_API_KEY",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256"
+            ]
+          },
+          "srcfeature": false,
+          "superseded": [
+            "test/struct_runner.lua"
+          ],
+          "surface": "",
+          "title": "Lua"
+        },
+        "php": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "//"
+          },
+          "consumes": "",
+          "deps": {},
+          "ext": "php",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish",
+              "test"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "php",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "packagist",
+              "package": "voxgig-sdk/dotwave-sdk",
+              "state": "pending",
+              "url": "https://packagist.org",
+              "vault": {
+                "alias": "packagist",
+                "env": "PACKAGIST_API_TOKEN",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256",
+              "sha512"
+            ]
+          },
+          "srcfeature": false,
+          "superseded": [
+            "test/StructRunner.php"
+          ],
+          "surface": "",
+          "title": "PHP"
+        },
+        "postman": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen-infrapack/.sdk",
+          "codec": {
+            "tier": "none"
+          },
+          "comment": {
+            "line": "#"
+          },
+          "consumes": "",
+          "deps": {},
+          "ext": "yaml",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": []
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "postman",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen-infrapack",
+          "phase": {
+            "agentguide": {
+              "active": false
+            },
+            "entity": {
+              "active": false
+            },
+            "feature": {
+              "active": false
+            },
+            "readme": {
+              "active": false
+            },
+            "test": {
+              "active": false
+            }
+          },
+          "provides": {},
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "",
+              "package": "",
+              "state": "pending",
+              "url": "",
+              "vault": {
+                "alias": "",
+                "env": "",
+                "recipe": ""
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "root"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": []
+          },
+          "srcfeature": false,
+          "superseded": [],
+          "surface": "",
+          "title": "Postman collections"
+        },
+        "py": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "#"
+          },
+          "consumes": "",
+          "deps": {},
+          "ext": "py",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "clean",
+              "publish"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "py",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "pypi",
+              "package": "voxgig-sdk-dotwave-sdk",
+              "state": "pending",
+              "url": "https://pypi.org",
+              "vault": {
+                "alias": "pypi",
+                "env": "",
+                "recipe": "pypi"
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256",
+              "sha512"
+            ]
+          },
+          "srcfeature": false,
+          "superseded": [
+            "test/struct_runner.py"
+          ],
+          "surface": "",
+          "title": "Python"
+        },
+        "rb": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "#"
+          },
+          "consumes": "",
+          "deps": {
+            "json": {
+              "active": true,
+              "kind": "prod",
+              "version": "*"
+            }
+          },
+          "ext": "rb",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish",
+              "test"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "rb",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "rubygems",
+              "package": "voxgig-sdk-dotwave-sdk",
+              "state": "pending",
+              "url": "https://rubygems.org",
+              "vault": {
+                "alias": "gem",
+                "env": "",
+                "recipe": "gem"
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256",
+              "sha512"
+            ]
+          },
+          "srcfeature": false,
+          "superseded": [
+            "test/struct_runner.rb"
+          ],
+          "surface": "",
+          "title": "Ruby"
+        },
+        "ts": {
+          "active": true,
+          "author": {
+            "name": "",
+            "url": ""
+          },
+          "base": "node_modules/@voxgig/sdkgen/project/.sdk",
+          "codec": {
+            "tier": "resumable"
+          },
+          "comment": {
+            "line": "//"
+          },
+          "consumes": "",
+          "deps": {
+            "@types/node": {
+              "active": true,
+              "kind": "dev",
+              "version": "^25.6.0"
+            },
+            "typescript": {
+              "active": true,
+              "kind": "dev",
+              "version": "^5.9.3"
+            }
+          },
+          "ext": "ts",
+          "feature": {
+            "fullset": [],
+            "trim": true
+          },
+          "make": {
+            "unix": [
+              "publish"
+            ]
+          },
+          "module": {
+            "goversion": "",
+            "name": "dotwave",
+            "package": "",
+            "path": ""
+          },
+          "name": "ts",
+          "origname": "",
+          "output": {
+            "adopt": false,
+            "create": true,
+            "path": "",
+            "repo": "",
+            "root": false,
+            "sdkrel": ""
+          },
+          "package": "@voxgig/sdkgen",
+          "provides": {
+            "binary": true,
+            "schema": true,
+            "sekreto": true,
+            "sign": true
+          },
+          "publish": {
+            "recipe": true,
+            "registry": {
+              "active": false,
+              "name": "npm",
+              "package": "@voxgig-sdk/dotwave-sdk",
+              "state": "pending",
+              "url": "https://registry.npmjs.org",
+              "vault": {
+                "alias": "npm",
+                "env": "",
+                "recipe": "npm"
+              }
+            },
+            "tag": {
+              "active": true,
+              "prefix": "",
+              "vault": {
+                "alias": "github",
+                "recipe": "github"
+              },
+              "via": "port"
+            },
+            "version": "0.0.1"
+          },
+          "sign": {
+            "digest": [
+              "sha256",
+              "sha512"
+            ]
+          },
+          "superseded": [
+            "test/runner.ts",
+            "test/vendor/omni/compat.ts",
+            "src/feature/secrets/sekreto/Providers.ts",
+            "src/feature/secrets/sekreto/Sigv4.ts",
+            "src/feature/secrets/sekreto/provider/Registry.ts",
+            "src/feature/secrets/sekreto/provider/http.ts"
+          ],
+          "surface": "",
+          "title": "TypeScript"
+        }
+      },
+      "test": {
+        "live": {
+          "app": false,
+          "base": "",
+          "strict": true
+        }
+      },
+      "text": {
+        "about_md": "**Credentials.** .wave issues an API key at signup, prefixed `wk_`, and its console makes more.\nPass it as the `apikey` option; the SDK sends it in the `x-api-key` header. .wave's REST API\ntakes the key there or as `Authorization: Bearer ...`. Its definition models both as optional\nheader parameters on each operation and declares no security scheme, so this SDK declares the\nheader, and which calls need it, in its own model (`.sdk/model/guide/guide.aontu`). The base\nURL is `https://api.dotwave.ai`. The CLI and the MCP server read the key from\n`DOTWAVE_APIKEY`.\n\n```ts\nimport { DotwaveSDK } from '@voxgig-sdk/dotwave-sdk'\n\nconst client = new DotwaveSDK({ apikey: process.env.DOTWAVE_APIKEY })\n\n// The project behind the key: what it may open, and its limits.\nconst project = await client.Project().load()\nconsole.log(project.data().enabled_models, project.data().limits)\n\n// A client secret for one Live session. The browser gets the value and the\n// socket address; the API key stays on the server.\nconst secret = await client.ClientSecret().create({\n  expires_after: { anchor: 'created_at', seconds: 60 },\n  session: { type: 'live', model: 'nemotron-voicechat' },\n  metadata: { room: 'support-42' },\n})\nconst { value, session } = secret.data()\nconsole.log(value, session.live_url)\n\n// Afterwards, the session records: how each ended and what it used.\nconst sessions = await client.Session().list()\nfor (const item of sessions) {\n  console.log(item.data().id, item.data().status, item.data().close_reason, item.data().usage)\n}\n```\n\nA transcription session and the usage it ran up, in Python:\n\n```python\nimport os\nfrom dotwave_sdk import DotwaveSDK\n\nclient = DotwaveSDK({\"apikey\": os.environ.get(\"DOTWAVE_APIKEY\")})\n\n# The models this key can open.\nfor model in client.Model().list():\n    print(model.data_get().get(\"id\"))\n\n# A client secret for one streaming transcription session.\nsecret = client.ClientSecret().create({\n    \"$action\": \"realtime\",\n    \"session\": {\n        \"type\": \"transcription\",\n        \"audio\": {\"input\": {\"transcription\": {\"model\": \"nemotron-asr-streaming\", \"language\": \"pt-BR\"}}},\n    },\n})\nprint(secret.data_get().get(\"value\"))\n\n# What the project used, by model.\nfor group in client.Usage().list({\"group_by\": \"model\"}):\n    record = group.data_get()\n    print(record.get(\"key\"), record.get(\"cost_usd\"))\n```\n\n**Sessions run on a WebSocket, which is not here.** A client secret opens one session: hand its\n`value` and `session.live_url` to the browser, which connects with any WebSocket client.\n`ClientSecret` create makes a secret for a Live session; with `$action: 'realtime'` it makes one\nfor a transcription session. The sockets themselves (`/v1/live/sessions`, `/v1/realtime` and\n`/v1/listen`) are not OpenAPI operations, so the definition holds none of them and neither does\nthis SDK.\n\n**Usage.** `Usage` list groups the totals by day or by model. Its `export` and `llm` actions\nanswer the raw export and the LLM usage, both of which the definition leaves untyped.\n`NormalizedMeterEvent` answers newline-delimited JSON, so it is read as bytes, with\n`client.NormalizedMeterEvent().binary().bytes()`: one JSON object per line.\n\n**Scope.** All 13 operations in .wave's published definition (v1, public beta) are here, as 8\nentities, as the generator read them: no entity was corrected by hand.\n\n**Known rough edges.**\n\n- Chat completions does not work yet. `Completion` create sends the request, but .wave answers\n  it only as a server-sent event stream and these clients read JSON, so the call ends in a\n  `response_content_type` error. .wave's own guide uses the OpenAI SDK for chat completions,\n  with the base URL changed.\n- The time window of the usage events (`from`, `to`) is set on the client, as\n  `params: { from, to }`: a read of bytes takes no query of its own yet.\n- A model record has no typed fields. The definition gives it two shapes, one for speech\n  models and one for text models, and the generator does not merge them.\n\n**Not yet run with a key.** Three calls went to .wave itself. `Openapi` load, the one call\nthat needs no key, read the definition back. `Model` list was refused as `missing_api_key`\nwith no key and as `invalid_api_key` with a made-up one, so .wave reads the header this SDK\nsends. Every other request was checked against the definition with a local server.",
+        "docs_url": "https://dotwave.ai/docs/",
+        "entity_desc": {
+          "client_secret": "A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.",
+          "completion": "A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.",
+          "model": "A model the project can open: list them.",
+          "normalized_meter_event": "The project's metered usage events as newline-delimited JSON, read as bytes.",
+          "openapi": "The OpenAPI document of the API itself: load it. It needs no key.",
+          "project": "The project the key belongs to: its enabled models, its limits and the month's spend so far.",
+          "session": "The record of one session, with its status, timings, close reason and usage: list them by time and status, read one, or delete one.",
+          "usage": "The project's usage totals and cost, grouped by day or by model: list them, or take the raw export and the LLM usage through the export and llm actions."
+        },
+        "homepage": "",
+        "meta_source": "",
+        "summary": ".wave runs models for real-time AI: full-duplex voice conversations, streaming speech-to-text and chat completions. Its REST API makes the short-lived client secrets that open a session's WebSocket from a browser, lists the models a project can use, and reads the project's limits, session records and usage.",
+        "tagline": "",
+        "title": ".wave API",
+        "website": "https://dotwave.ai"
+      }
+    }
+  },
+  "name": "dotwave",
+  "origin": "voxgig-sdk"
+}

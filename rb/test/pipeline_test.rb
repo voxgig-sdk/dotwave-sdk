@@ -1,0 +1,1109 @@
+# Dotwave SDK pipeline test
+#
+# Direct unit tests for the operation-pipeline utilities. The generated
+# entity tests exercise the happy path; these drive the error and edge
+# branches (missing spec/response/result, 4xx handling, transport
+# failures, feature ordering, auth header shaping) that a normal
+# success-path op never reaches. All utilities are reached through the
+# client's utility view, so this suite is API-agnostic.
+
+require "minitest/autorun"
+require "json"
+require "socket"
+require "stringio"
+require_relative "../Dotwave_sdk"
+
+class PipelineTest < Minitest::Test
+  def setup
+    @client = DotwaveSDK.test(nil, nil)
+    @utility = @client.get_utility
+  end
+
+  # Fake client so the exact options shape is controlled (prepare_auth).
+  class OptClient
+    def initialize(options)
+      @options = options
+    end
+
+    def options_map
+      out = DotwaveStruct.clone(@options)
+      out.is_a?(Hash) ? out : {}
+    end
+  end
+
+  def make_ctx(opname: "load", client: nil, utility: nil)
+    utility ||= @utility
+    ctx = utility.make_context.call({
+      "opname" => opname,
+      "client" => client || @client,
+      "utility" => utility,
+    }, nil)
+    ctx.options = ctx.client.options_map if ctx.options.nil? && ctx.client.respond_to?(:options_map)
+    ctx
+  end
+
+  # Transport-shaped response with a re-readable body + lowercase headers.
+  def resp(status, data = nil, headers = nil)
+    h = {}
+    (headers || {}).each { |k, v| h[k.to_s.downcase] = v }
+    DotwaveResponse.new({
+      "status" => status,
+      "statusText" => status < 400 ? "OK" : "ERR",
+      "body" => "body",
+      "json" => -> { data },
+      "headers" => h,
+    })
+  end
+
+  def spec_of(map = {})
+    DotwaveSpec.new({ "step" => "s", "method" => "GET", "headers" => {} }.merge(map))
+  end
+
+  # A utility view whose fetcher (or other member) is overridden.
+  def util_with(fetcher)
+    u = @client.get_utility
+    u.fetcher = fetcher
+    u
+  end
+
+
+  # === feature order ===
+  # options["feature"] accepts an ordered ARRAY (developer add-order) or a map
+  # (defaults test-first); make_options records the resolved order in
+  # __derived__.featureorder.
+
+  # The config declares each feature named here: make_options refuses any other.
+  def resolve_order(feature)
+    ctx = @utility.make_context.call({
+      "client" => @client,
+      "utility" => @utility,
+    }, nil)
+    ctx.options = { "feature" => feature }
+    ctx.config = { "options" => {},
+                   "feature" => { "cache" => {}, "metrics" => {}, "retry" => {}, "test" => {} } }
+    opts = @utility.make_options.call(ctx)
+    (opts["__derived__"]["featureorder"] || []).join(",")
+  end
+
+  def test_feature_order_map_is_test_first
+    assert_equal "test,metrics", resolve_order({
+      "metrics" => { "active" => true },
+      "test" => { "active" => true },
+    })
+  end
+
+  def test_feature_order_array_preserves_order
+    assert_equal "metrics,test", resolve_order([
+      { "name" => "metrics", "active" => true },
+      { "name" => "test", "active" => true },
+    ])
+  end
+
+  def test_feature_order_no_test_deterministic
+    assert_equal "cache,retry", resolve_order({
+      "retry" => { "active" => true },
+      "cache" => { "active" => true },
+    })
+  end
+
+
+  # === make_point ===
+
+  def test_make_point_rejects_a_disallowed_operation
+    ctx = make_ctx(opname: "nope")
+    _, err = @utility.make_point.call(ctx)
+    assert_equal "point_op_allow", err.code
+  end
+
+  def test_make_point_rejects_an_operation_with_no_endpoints
+    ctx = make_ctx
+    ctx.op.points = []
+    _, err = @utility.make_point.call(ctx)
+    assert_equal "point_no_points", err.code
+  end
+
+  def test_make_point_returns_the_single_point
+    ctx = make_ctx
+    point = { "parts" => ["a"], "args" => { "params" => [] } }
+    ctx.op.points = [point]
+    out, err = @utility.make_point.call(ctx)
+    assert_nil err
+    assert_equal point, out
+  end
+
+  def test_make_point_short_circuits_a_feature_supplied_point
+    ctx = make_ctx
+    preset = { "parts" => ["a"] }
+    ctx.out["point"] = preset
+    out, err = @utility.make_point.call(ctx)
+    assert_nil err
+    assert_equal preset, out
+  end
+
+  def test_make_point_surfaces_a_feature_supplied_error
+    # The PrePoint short-circuit analog: a feature (e.g. rbac) places an
+    # error in ctx.out["point"]; make_point must fail before any network.
+    ctx = make_ctx
+    denial = ctx.make_error("rbac_denied", "denied")
+    ctx.out["point"] = denial
+    out, err = @utility.make_point.call(ctx)
+    assert_nil out
+    assert_equal "rbac_denied", err.code
+  end
+
+
+  def test_make_point_an_allow_list_entry_may_name_an_action
+    plain = { "method" => "GET", "parts" => ["episode", "{id}"], "select" => { "exist" => ["id"] } }
+    audio = { "method" => "GET", "parts" => ["episode", "{id}", "audio"],
+              "select" => { "exist" => ["id"], "$action" => "audio" } }
+    point = ->(allow, reqmatch) {
+      ctx = make_ctx
+      ctx.op = DotwaveOperation.new({
+        "name" => "load", "entity" => "episode", "input" => "match", "points" => [plain, audio] })
+      ctx.options = { "allow" => { "op" => allow } }
+      ctx.reqmatch = reqmatch
+      ctx.match = {}
+      out, err = @utility.make_point.call(ctx)
+      err.nil? ? out : err.code
+    }
+    audio_req = { "$action" => "audio", "id" => "e1" }
+    record_req = { "id" => "e1" }
+    assert_same audio, point.call("episode.load:audio", audio_req)
+    assert_equal "point_op_allow", point.call("episode.load:audio", record_req)
+    assert_same audio, point.call("Episode.Load:AUDIO", audio_req)
+    assert_equal "point_op_allow", point.call("episode.load:video", audio_req)
+    assert_same audio, point.call("episode.load", audio_req)
+    assert_same audio, point.call("load", audio_req)
+    assert_same plain, point.call("load", record_req)
+    assert_equal "point_op_allow", point.call("list", record_req)
+  end
+
+  def test_make_point_an_action_refusal_names_the_action
+    ctx = make_ctx
+    ctx.op = DotwaveOperation.new({ "name" => "load", "entity" => "episode", "input" => "match",
+                                        "points" => [{ "parts" => ["a"] }] })
+    ctx.options = { "allow" => { "op" => "list" } }
+    ctx.reqmatch = { "$action" => "audio" }
+    _, err = @utility.make_point.call(ctx)
+    assert_includes err.message, "Operation \"load:audio\""
+  end
+
+  def test_make_point_a_create_reaches_the_route_its_match_or_a_default_fills
+    byid = { "method" => "POST", "parts" => ["pet", "{id}"],
+             "args" => { "params" => [{ "name" => "id", "orig" => "petId" }] },
+             "select" => { "exist" => ["id"] } }
+    plain = { "method" => "POST", "parts" => ["pet"], "args" => { "params" => [] }, "select" => {} }
+    create = ->(params, match, reqdata) {
+      ctx = make_ctx
+      ctx.op = DotwaveOperation.new({
+        "name" => "create", "entity" => "pet", "input" => "data", "points" => [byid, plain] })
+      ctx.options = (ctx.options || {}).merge("params" => params)
+      ctx.match = match
+      ctx.reqmatch = {}
+      ctx.reqdata = reqdata
+      ctx.data = {}
+      out, err = @utility.make_point.call(ctx)
+      assert_nil err
+      out
+    }
+    assert_same byid, create.call({}, { "id" => 101 }, {})
+    assert_same byid, create.call({ "id" => 101 }, {}, {})
+    assert_same byid, create.call({ "petId" => 101 }, {}, {})
+    assert_same byid, create.call({}, {}, { "id" => 101 })
+    assert_same plain, create.call({}, {}, {})
+  end
+
+  def test_make_point_the_route_the_call_names_most_closely_wins
+    header = [{ "name" => "lw_client", "orig" => "Lw-Client" }]
+    users = { "method" => "GET", "parts" => ["v2", "users"],
+              "args" => { "header" => header, "params" => [] }, "select" => { "exist" => ["lw_client"] } }
+    seat = { "method" => "GET", "parts" => ["v2", "seats", "{seat_id}", "users"],
+             "args" => { "header" => header, "params" => [{ "name" => "seat_id", "orig" => "id" }] },
+             "select" => { "exist" => ["seat_id"] } }
+    ctx = make_ctx
+    ctx.op = DotwaveOperation.new({
+      "name" => "list", "entity" => "user", "input" => "match", "points" => [users, seat] })
+    ctx.reqmatch = { "seat_id" => "p1", "lw_client" => "h1" }
+    ctx.match = {}
+    out, err = @utility.make_point.call(ctx)
+    assert_nil err
+    assert_same seat, out
+  end
+
+
+  # === make_spec ===
+
+  def test_make_spec_short_circuits_a_feature_supplied_spec
+    ctx = make_ctx
+    preset = spec_of("method" => "GET")
+    ctx.out["spec"] = preset
+    out, err = @utility.make_spec.call(ctx)
+    assert_nil err
+    assert_equal preset, out
+  end
+
+
+  # === make_response ===
+
+  def test_make_response_guards_missing_spec_response_result
+    ctx = make_ctx
+    ctx.spec = nil
+    ctx.response = resp(200)
+    ctx.result = DotwaveResult.new({})
+    _, err = @utility.make_response.call(ctx)
+    assert_equal "response_no_spec", err.code
+
+    ctx = make_ctx
+    ctx.spec = spec_of
+    ctx.response = nil
+    ctx.result = DotwaveResult.new({})
+    _, err = @utility.make_response.call(ctx)
+    assert_equal "response_no_response", err.code
+
+    ctx = make_ctx
+    ctx.spec = spec_of
+    ctx.response = resp(200)
+    ctx.result = nil
+    _, err = @utility.make_response.call(ctx)
+    assert_equal "response_no_result", err.code
+  end
+
+  def test_make_response_4xx_sets_result_err_and_copies_headers
+    ctx = make_ctx
+    ctx.spec = spec_of
+    ctx.response = resp(404, nil, { "x-a" => "1" })
+    ctx.result = DotwaveResult.new({})
+    _, err = @utility.make_response.call(ctx)
+    assert_nil err
+    refute_nil ctx.result.err
+    assert_equal 404, ctx.result.status
+    assert_equal "1", ctx.result.headers["x-a"]
+    assert_equal false, ctx.result.ok
+  end
+
+  def test_make_response_2xx_parses_the_body_and_marks_ok
+    ctx = make_ctx
+    ctx.spec = spec_of
+    ctx.response = resp(200, { "v" => 1 })
+    ctx.result = DotwaveResult.new({})
+    _, err = @utility.make_response.call(ctx)
+    assert_nil err
+    assert_equal true, ctx.result.ok
+    assert_equal({ "v" => 1 }, ctx.result.body)
+  end
+
+  def test_make_response_records_to_ctrl_explain
+    ctx = make_ctx
+    ctx.ctrl.explain = {}
+    ctx.spec = spec_of
+    ctx.response = resp(200, { "v" => 2 })
+    ctx.result = DotwaveResult.new({})
+    @utility.make_response.call(ctx)
+    refute_nil ctx.ctrl.explain["result"]
+  end
+
+  def test_make_response_short_circuits_a_feature_supplied_response
+    ctx = make_ctx
+    preset = resp(299)
+    ctx.out["response"] = preset
+    ctx.spec = spec_of
+    ctx.response = resp(200)
+    ctx.result = DotwaveResult.new({})
+    out, err = @utility.make_response.call(ctx)
+    assert_nil err
+    assert_equal preset, out
+  end
+
+
+  # === make_result ===
+
+  def test_make_result_guards_missing_spec_and_result
+    ctx = make_ctx
+    ctx.spec = nil
+    ctx.result = DotwaveResult.new({})
+    _, err = @utility.make_result.call(ctx)
+    assert_equal "result_no_spec", err.code
+
+    ctx = make_ctx
+    ctx.spec = spec_of
+    ctx.result = nil
+    _, err = @utility.make_result.call(ctx)
+    assert_equal "result_no_result", err.code
+  end
+
+  def make_fake_entity(made)
+    fake = Object.new
+    fake.define_singleton_method(:make) do
+      rec = Object.new
+      rec.define_singleton_method(:data_set) { |d| made << d }
+      rec
+    end
+    fake
+  end
+
+  def test_make_result_list_op_wraps_resdata_into_entities
+    made = []
+    ctx = @utility.make_context.call({
+      "opname" => "list",
+      "client" => @client,
+      "utility" => @utility,
+      "entity" => make_fake_entity(made),
+    }, nil)
+    ctx.spec = spec_of
+    ctx.result = DotwaveResult.new({
+      "ok" => true, "resdata" => [{ "a" => 1 }, "b.md"],
+    })
+    result, err = @utility.make_result.call(ctx)
+    assert_nil err
+    assert_equal 2, result.resdata.length
+    assert_equal 2, made.length
+    assert_equal [{ "a" => 1 }, "b.md"], made
+  end
+
+  def test_make_result_empty_list_yields_an_empty_resdata_array
+    made = []
+    ctx = @utility.make_context.call({
+      "opname" => "list",
+      "client" => @client,
+      "utility" => @utility,
+      "entity" => make_fake_entity(made),
+    }, nil)
+    ctx.spec = spec_of
+    ctx.result = DotwaveResult.new({ "ok" => true, "resdata" => [] })
+    result, err = @utility.make_result.call(ctx)
+    assert_nil err
+    assert_equal [], result.resdata
+  end
+
+  def test_make_result_short_circuits_a_preset_result
+    ctx = make_ctx
+    preset = DotwaveResult.new({ "ok" => true })
+    ctx.out["result"] = preset
+    out, err = @utility.make_result.call(ctx)
+    assert_nil err
+    assert_equal preset, out
+  end
+
+
+  # === make_request ===
+
+  def test_make_request_guards_a_missing_spec
+    ctx = make_ctx
+    ctx.spec = nil
+    _, err = @utility.make_request.call(ctx)
+    assert_equal "request_no_spec", err.code
+  end
+
+  def request_spec
+    spec_of("base" => "http://h", "path" => "a")
+  end
+
+  def test_make_request_a_transport_error_tuple_lands_on_the_response
+    boom = DotwaveError.new("boom", code: "boom")
+    u = util_with(->(_c, _u, _f) { [nil, boom] })
+    ctx = make_ctx(utility: u)
+    ctx.spec = request_spec
+    response, err = u.make_request.call(ctx)
+    assert_nil err
+    assert_equal boom, response.err
+  end
+
+  def test_make_request_a_nil_transport_result_becomes_a_response_error
+    u = util_with(->(_c, _u, _f) { [nil, nil] })
+    ctx = make_ctx(utility: u)
+    ctx.spec = request_spec
+    response, err = u.make_request.call(ctx)
+    assert_nil err
+    refute_nil response.err
+  end
+
+  def test_make_request_wraps_a_normal_transport_response
+    u = util_with(->(_c, _u, _f) {
+      [{ "status" => 200, "statusText" => "OK", "headers" => {},
+         "json" => -> { { "a" => 1 } }, "body" => "b" }, nil]
+    })
+    ctx = make_ctx(utility: u)
+    ctx.spec = request_spec
+    response, err = u.make_request.call(ctx)
+    assert_nil err
+    assert_equal 200, response.status
+  end
+
+  def test_make_request_records_the_fetchdef_to_ctrl_explain
+    u = util_with(->(_c, _u, _f) {
+      [{ "status" => 200, "statusText" => "OK", "headers" => {},
+         "json" => -> { nil }, "body" => "b" }, nil]
+    })
+    ctx = make_ctx(utility: u)
+    ctx.ctrl.explain = {}
+    ctx.spec = request_spec
+    u.make_request.call(ctx)
+    refute_nil ctx.ctrl.explain["fetchdef"]
+  end
+
+  def test_the_cleaned_explain_record_keeps_the_body_size_never_a_sensitive_field
+    field = "CANARY-PW-j4k8m2n6p0"
+    sent = nil
+    u = util_with(->(_c, _u, fetchdef) {
+      sent = fetchdef["body"]
+      [{ "status" => 200, "statusText" => "OK", "headers" => {},
+         "json" => -> { nil }, "body" => "b" }, nil]
+    })
+    ctx = make_ctx(utility: u)
+    ctx.ctrl.explain = {}
+    ctx.spec = spec_of("base" => "http://h", "path" => "a", "method" => "POST",
+                       "body" => { "password" => field, "title" => "t" })
+    u.make_request.call(ctx)
+    ctx.ctrl.explain["spec"] = ctx.spec
+    ctx.result.ok = true
+    u.done.call(ctx)
+    assert_kind_of String, sent
+    assert_includes sent, field
+    refute_includes ctx.ctrl.explain.inspect, field
+    fetchdef = ctx.ctrl.explain["fetchdef"]
+    refute fetchdef.key?("body"), "the explain record keeps the body"
+    assert_equal sent.length, fetchdef["bodySize"]
+    assert_equal "POST", fetchdef["method"]
+  end
+
+  def test_make_request_a_fetchdef_error_surfaces_as_a_response_error
+    u = @client.get_utility
+    u.make_fetch_def = ->(ctx) { [nil, DotwaveError.new("boom", code: "fetchdef_boom")] }
+    ctx = make_ctx(utility: u)
+    ctx.spec = request_spec
+    response, err = u.make_request.call(ctx)
+    assert_nil err
+    refute_nil response.err
+    assert_equal "fetchdef_boom", response.err.code
+  end
+
+  def test_make_request_short_circuits_a_feature_supplied_request
+    ctx = make_ctx
+    preset = resp(201)
+    ctx.out["request"] = preset
+    ctx.spec = request_spec
+    out, err = @utility.make_request.call(ctx)
+    assert_nil err
+    assert_equal preset, out
+  end
+
+
+  # === make_fetch_def ===
+
+  def test_make_fetch_def_guards_a_missing_spec
+    ctx = make_ctx
+    ctx.spec = nil
+    _, err = @utility.make_fetch_def.call(ctx)
+    assert_equal "fetchdef_no_spec", err.code
+  end
+
+  def test_make_fetch_def_serialises_a_hash_body_and_inits_a_missing_result
+    ctx = make_ctx
+    ctx.result = nil
+    ctx.spec = spec_of(
+      "method" => "POST", "base" => "http://h", "path" => "a",
+      "body" => { "x" => 1 })
+    fetchdef, err = @utility.make_fetch_def.call(ctx)
+    assert_nil err
+    assert_kind_of String, fetchdef["body"]
+    assert_includes fetchdef["url"], "http://h"
+    refute_nil ctx.result # result was lazily created
+  end
+
+
+  # === make_error + done ===
+
+  def test_done_returns_resdata_on_success
+    ctx = make_ctx
+    ctx.result = DotwaveResult.new({ "ok" => true, "resdata" => 42 })
+    assert_equal 42, @utility.done.call(ctx)
+  end
+
+  def test_done_raises_the_error_when_not_ok
+    ctx = make_ctx
+    ctx.result = DotwaveResult.new({ "ok" => false })
+    assert_raises(DotwaveError) { @utility.done.call(ctx) }
+  end
+
+  def test_done_cleans_ctrl_explain_on_success
+    ctx = make_ctx
+    ctx.ctrl.explain = { "result" => { "err" => "x" } }
+    ctx.result = DotwaveResult.new({ "ok" => true, "resdata" => 7 })
+    assert_equal 7, @utility.done.call(ctx)
+  end
+
+  def test_make_error_returns_resdata_when_throw_is_disabled
+    ctx = make_ctx
+    ctx.ctrl.throw_err = false
+    ctx.result = DotwaveResult.new({ "ok" => false, "resdata" => "fallback" })
+    assert_equal "fallback", @utility.make_error.call(ctx, nil)
+  end
+
+  def test_make_error_records_to_ctrl_explain
+    ctx = make_ctx
+    ctx.ctrl.throw_err = false
+    ctx.ctrl.explain = {}
+    ctx.result = DotwaveResult.new({ "ok" => false })
+    @utility.make_error.call(ctx, nil)
+    refute_nil ctx.ctrl.explain["err"]
+  end
+
+  def test_make_error_preserves_the_error_code
+    ctx = make_ctx
+    err = assert_raises(DotwaveError) {
+      @utility.make_error.call(ctx, ctx.make_error("rbac_denied", "denied"))
+    }
+    assert_equal "rbac_denied", err.code
+  end
+
+  # minitest reports an escaped error it cannot marshal as
+  # `e.class.new(e.message)`, so both forms must keep the message.
+  def test_make_error_survives_a_rebuild_and_a_marshal
+    ctx = make_ctx
+    ctx.result = DotwaveResult.new({ "ok" => false, "status" => 429 })
+    err = assert_raises(DotwaveError) {
+      @utility.make_error.call(ctx, ctx.make_error("request_status", "request: 429: Too Many Requests"))
+    }
+    refute_empty err.message
+    assert_equal err.message, err.class.new(err.message).message
+
+    copy = Marshal.load(Marshal.dump(err))
+    assert_equal [DotwaveError, err.message, "request_status", 429, err.backtrace],
+      [copy.class, copy.message, copy.code, copy.status, copy.backtrace]
+    assert_nil copy.ctx
+  end
+
+
+  # === feature ordering ===
+
+  def test_feature_add_appends_in_call_order
+    client = DotwaveSDK.test(nil, nil)
+    utility = client.get_utility
+    ctx = utility.make_context.call({
+      "opname" => "load", "client" => client, "utility" => utility,
+    }, nil)
+
+    client.features = []
+    a = DotwaveBaseFeature.new
+    b = DotwaveBaseFeature.new
+    utility.feature_add.call(ctx, a)
+    utility.feature_add.call(ctx, b)
+    assert_equal [a, b], client.features
+  end
+
+  def named_feature(name)
+    f = DotwaveBaseFeature.new
+    f.name = name
+    f
+  end
+
+  # `_options` on an extend-feature instance positions it relative to an
+  # already-added feature (mirrors the ts featureAdd).
+  def test_feature_add_ordering_before_after_replace
+    client = DotwaveSDK.test(nil, nil)
+    utility = client.get_utility
+    ctx = utility.make_context.call({
+      "opname" => "load", "client" => client, "utility" => utility,
+    }, nil)
+
+    client.features = []
+    names = -> { client.features.map(&:name) }
+
+    utility.feature_add.call(ctx, named_feature("a"))
+    utility.feature_add.call(ctx, named_feature("b"))
+    assert_equal %w[a b], names.call
+
+    before = named_feature("z1")
+    before._options = { "__before__" => "b" }
+    utility.feature_add.call(ctx, before)
+    assert_equal %w[a z1 b], names.call
+
+    after = named_feature("z2")
+    after._options = { "__after__" => "a" }
+    utility.feature_add.call(ctx, after)
+    assert_equal %w[a z2 z1 b], names.call
+
+    replace = named_feature("z3")
+    replace._options = { "__replace__" => "z1" }
+    utility.feature_add.call(ctx, replace)
+    assert_equal %w[a z2 z3 b], names.call
+
+    # An ordering option naming no existing feature falls back to append.
+    miss = named_feature("z4")
+    miss._options = { "__before__" => "missing" }
+    utility.feature_add.call(ctx, miss)
+    assert_equal %w[a z2 z3 b z4], names.call
+  end
+
+
+  # === prepare_auth ===
+
+  # A cookie credential as prepare_auth writes it: `<scheme>=K` for the probe
+  # key, with no scheme prefix and nothing else in the bag.
+  COOKIE_PAIR = /\A[^=;]+=K\z/
+
+  def auth_ctx(options, spec)
+    ctx = DotwaveContext.new({
+      "client" => OptClient.new(options),
+      "utility" => @utility,
+      "opname" => "load",
+    }, nil)
+    ctx.spec = spec
+    ctx
+  end
+
+  def auth_bags
+    DotwaveSpec.new({ "headers" => {}, "query" => {}, "step" => "s" })
+  end
+
+  # A cookie credential rides the header bag, because a cookie IS a header.
+  def auth_bag(spec, where)
+    "query" == where ? spec.query : spec.headers
+  end
+
+  # `basic: false` is explicit: an HTTP Basic API's generated config carries
+  # `auth.basic: true`, and a client that merges it in takes a branch that
+  # needs a secret as well. With none supplied that branch deliberately writes
+  # nothing, which the probe would read as a public API.
+  def auth_block(prefix)
+    { "prefix" => prefix, "basic" => false }
+  end
+
+  # Run prepare_auth with both containers present and see which one the
+  # generated utility writes to, and under what name. nil means this SDK
+  # places no credential at all - a public API - which is a legitimate shape,
+  # and the tests below assert exactly that instead. `pair` is the `<scheme>=`
+  # lead-in of a COOKIE credential, which rides the header bag under the key
+  # `cookie` instead of taking a header of its own.
+  def auth_probe(options)
+    ctx = auth_ctx(options, auth_bags)
+    @utility.prepare_auth.call(ctx)
+    ["headers", "query"].each do |where|
+      bag = auth_bag(ctx.spec, where)
+      bag.each do |name, value|
+        pair = ""
+        if "headers" == where && "cookie" == name && value.is_a?(String) &&
+           COOKIE_PAIR.match?(value)
+          pair = value[0..-2]
+        end
+        return { "where" => where, "name" => name, "value" => value, "pair" => pair }
+      end
+    end
+    nil
+  end
+
+  def auth_credential
+    auth_probe({ "apikey" => "K", "auth" => auth_block("Bearer") })
+  end
+
+  # Every credential this SDK could possibly place: both credentials and Basic
+  # switched on, so whichever branch the API has, something lands unless the
+  # API is public.
+  def auth_any_credential
+    auth_probe({ "apikey" => "K", "secret" => "S",
+                 "auth" => { "prefix" => "Bearer", "basic" => true } })
+  end
+
+  def auth_placed(options, seed = nil)
+    cred = auth_credential
+    spec = auth_bags
+    # Seed what prepare_auth would have written: cred["pair"] is the
+    # "<scheme>=" lead-in for a cookie and "" for a header or query.
+    auth_bag(spec, cred["where"])[cred["name"]] = cred["pair"] + seed if !cred.nil? && !seed.nil?
+    ctx = auth_ctx(options, spec)
+    @utility.prepare_auth.call(ctx)
+    cred.nil? ? nil : auth_bag(ctx.spec, cred["where"])[cred["name"]]
+  end
+
+  def test_prepare_auth_guards_a_missing_spec
+    ctx = auth_ctx({ "auth" => auth_block(""), "apikey" => "K" }, nil)
+    _, err = @utility.prepare_auth.call(ctx)
+    assert_equal "auth_no_spec", err.code
+  end
+
+  # Without this the cases below cannot fail for an SDK whose credential the
+  # probe misses: every one of them takes the public-API path instead.
+  def test_prepare_auth_probe_finds_the_credential_this_sdk_places
+    assert_equal auth_credential.nil?, auth_any_credential.nil?
+  end
+
+  def test_prepare_auth_places_the_apikey_where_this_api_puts_it
+    cred = auth_credential
+    if cred.nil?
+      # A public API places nothing, and that is the whole assertion.
+      assert_nil auth_placed({ "apikey" => "K", "auth" => auth_block("Bearer") })
+      return
+    end
+    assert_includes ["headers", "query"], cred["where"]
+    if "" != cred["pair"]
+      # A cookie credential is a `<scheme>=<key>` pair, and the scheme name
+      # leaves no room for the option's prefix.
+      assert_match COOKIE_PAIR, cred["value"]
+      return
+    end
+    # A header credential is prefix-joined; a query credential is the raw
+    # key, because a query parameter has nowhere to put a scheme name.
+    assert_equal("query" == cred["where"] ? "K" : "Bearer K", cred["value"])
+  end
+
+  def test_prepare_auth_a_raw_apikey_goes_in_as_is
+    cred = auth_credential
+    placed = auth_placed({ "apikey" => "K", "auth" => auth_block("") })
+    return assert_nil placed if cred.nil?
+    assert_equal cred["pair"] + "K", placed
+  end
+
+  def test_prepare_auth_an_empty_apikey_drops_the_credential
+    assert_nil auth_placed({ "apikey" => "", "auth" => auth_block("Bearer") }, "stale")
+  end
+
+  def test_prepare_auth_a_public_api_drops_the_credential
+    assert_nil auth_placed({ "apikey" => "K" }, "stale")
+  end
+
+  def test_prepare_auth_a_missing_apikey_option_drops_the_credential
+    assert_nil auth_placed({ "auth" => auth_block("Bearer") }, "stale")
+  end
+
+
+  # === result helpers ===
+
+  def test_result_headers_with_non_hash_headers_yields_an_empty_map
+    ctx = make_ctx
+    ctx.response = DotwaveResponse.new({ "status" => 200 })
+    ctx.result = DotwaveResult.new({})
+    @utility.result_headers.call(ctx)
+    assert_equal({}, ctx.result.headers)
+  end
+
+  def test_result_body_skips_parsing_when_the_body_is_absent
+    ctx = make_ctx
+    ctx.response = DotwaveResponse.new({
+      "status" => 200, "json" => -> { { "a" => 1 } }, "body" => nil,
+    })
+    ctx.result = DotwaveResult.new({})
+    @utility.result_body.call(ctx)
+    assert_nil ctx.result.body
+  end
+end
+
+
+# A file transfer at the fetcher: other origins (a capability URL, uploads,
+# bodies sent again) and the connect and idle limits, against local
+# listeners. A request that is not a transfer keeps the rule it had.
+class DotwaveTransferTest < Minitest::Test
+  SECRET = "XFER-SECRET-a1s2d3f4"
+  CAPABILITY = "CAPSIG-z9x8c7v6"
+  # Seconds a stalled answer holds its connection, past every limit put
+  # against it; nothing waits for it.
+  STALL = 10
+
+  @@arrivals = []
+  @@bases = nil
+
+  def self.http_answer(sock, status, headers, body)
+    sock.write("HTTP/1.1 #{status} X\r\n" + headers.map { |k, v| "#{k}: #{v}\r\n" }.join +
+      "connection: close\r\n\r\n" + body.to_s)
+  end
+
+  def self.request(sock)
+    method, path = sock.gets("\r\n").to_s.split(" ")
+    headers = {}
+    while (line = sock.gets("\r\n")) && line != "\r\n"
+      k, v = line.split(":", 2)
+      headers[k.strip.downcase] = v.to_s.strip
+    end
+    [method, path.to_s, headers]
+  end
+
+  def self.body(sock, headers)
+    length = headers["content-length"].to_i
+    length > 0 ? sock.read(length).to_s : ""
+  end
+
+  def self.listen(host, &serve)
+    server = TCPServer.new(host, 0)
+    Thread.new do
+      loop do
+        sock = server.accept
+        Thread.new(sock) do |s|
+          begin
+            serve.call(s)
+          rescue StandardError
+            nil
+          end
+        end
+      end
+    end
+    server.addr[1]
+  end
+
+  # Two origins and a listener of limits, started once.
+  def self.bases
+    return @@bases unless @@bases.nil?
+    other = listen("127.0.0.1") do |sock|
+      method, path, headers = request(sock)
+      data = body(sock, headers)
+      @@arrivals << { "where" => "other", "method" => method, "path" => path, "headers" => headers, "body" => data }
+      out = method == "GET" ? "BYTES" : "{}"
+      http_answer(sock, 200, { "content-type" => "application/octet-stream", "content-length" => out.bytesize }, out)
+      sock.close
+    end
+    otherbase = "http://localhost:#{other}"
+    api = listen("127.0.0.1") do |sock|
+      method, path, headers = request(sock)
+      data = body(sock, headers)
+      @@arrivals << { "where" => "api", "method" => method, "path" => path, "headers" => headers, "body" => data }
+      route = {
+        "/dl-out" => [302, "#{otherbase}/file?sig=#{CAPABILITY}&x=1"],
+        "/dl-in" => [302, "/file"],
+        "/up-out" => [307, "#{otherbase}/up"],
+        "/up-in" => [307, "/up-landed"],
+      }[path.split("?")[0]]
+      if route.nil?
+        out = method == "GET" ? "BYTES" : "{}"
+        http_answer(sock, 200, { "content-type" => "application/octet-stream", "content-length" => out.bytesize }, out)
+      else
+        http_answer(sock, route[0], { "location" => route[1], "content-length" => 0 }, "")
+      end
+      sock.close
+    end
+    stall = lambda do |sock|
+      sleep STALL
+      sock.close
+    end
+    limits = listen("127.0.0.1") do |sock|
+      _, path, headers = request(sock)
+      case path
+      when "/silent"
+        stall.call(sock)
+      when "/stall-headers"
+        sock.write("HTTP/1.1 200 OK\r\ncontent-type: application/octet-stream\r\ncontent-length: 100\r\n\r\n")
+        stall.call(sock)
+      when "/stall-body"
+        sock.write("HTTP/1.1 200 OK\r\ncontent-type: application/octet-stream\r\ncontent-length: 100\r\n\r\nabc")
+        stall.call(sock)
+      when "/stall-upload"
+        stall.call(sock)
+      when "/trickle"
+        body(sock, headers)
+        sock.write("HTTP/1.1 200 OK\r\ncontent-type: application/octet-stream\r\ncontent-length: 8\r\n\r\n")
+        8.times do
+          sleep 0.08
+          sock.write("x")
+        end
+        sock.close
+      end
+    end
+    @@bases = { "api" => "http://127.0.0.1:#{api}", "other" => otherbase, "limits" => "http://127.0.0.1:#{limits}" }
+  end
+
+  def setup
+    @@arrivals.clear
+  end
+
+  def ctx_for(binary = {}, extra = {})
+    client = DotwaveSDK.new({ "base" => "http://127.0.0.1:1", "auth" => nil,
+      "clean" => { "values" => SECRET }, "feature" => { "binary" => binary } }.merge(extra))
+    utility = client.get_utility
+    ctx = utility.make_context.call({ "opname" => "load", "client" => client, "utility" => utility },
+      client.get_root_ctx)
+    [ctx, utility]
+  end
+
+  def fetchdef(method, transfer, body = nil, reopen = nil)
+    defn = { "method" => method, "headers" => { "authorization" => "Bearer #{SECRET}" } }
+    defn["transfer"] = transfer unless transfer.nil?
+    defn["body"] = body unless body.nil?
+    defn["reopen"] = reopen unless reopen.nil?
+    defn
+  end
+
+  def read_all(res)
+    return res["body"].to_s unless res["stream"]
+    out = +""
+    res["stream"].each { |chunk| out << chunk }
+    out
+  end
+
+  def refused(res, err)
+    assert_nil res
+    assert_kind_of DotwaveError, err
+    err
+  end
+
+  def where
+    @@arrivals.map { |a| a["where"] }
+  end
+
+  def test_o1_a_download_follows_to_another_origin_bare_and_masks_the_capability
+    ctx, utility = ctx_for
+    res, err = utility.fetcher.call(ctx, self.class.bases["api"] + "/dl-out", fetchdef("GET", { "direction" => "read" }))
+    assert_nil err
+    assert_equal 200, res["status"]
+    assert_equal "BYTES", read_all(res)
+    assert_equal ["api", "other"], where
+    refute_includes JSON.generate(@@arrivals[1]["headers"]), SECRET
+    refute_includes utility.clean.call(ctx, "at #{self.class.bases['other']}/file?sig=#{CAPABILITY}&x=1"), CAPABILITY
+  end
+
+  def test_o2_a_request_that_is_no_transfer_keeps_its_rule
+    ctx, utility = ctx_for
+    res, = utility.fetcher.call(ctx, self.class.bases["api"] + "/dl-out", fetchdef("GET", nil))
+    assert_equal 200, res["status"]
+    assert_includes utility.clean.call(ctx, "sig=#{CAPABILITY}"), CAPABILITY
+    res, = utility.fetcher.call(ctx, self.class.bases["api"] + "/up-out", fetchdef("PUT", nil, "UP"))
+    assert_equal 307, res["status"]
+  end
+
+  def test_o3_an_upload_never_follows_to_another_origin
+    ctx, utility = ctx_for
+    [fetchdef("PUT", { "direction" => "write" }, "UP"),
+      fetchdef("PUT", { "direction" => "write" }, StringIO.new("UP")),
+      fetchdef("PUT", { "direction" => "read" }, "UP")].each do |defn|
+      @@arrivals.clear
+      err = refused(*utility.fetcher.call(ctx, self.class.bases["api"] + "/up-out", defn))
+      assert_equal "binary_redirect_refused", err.code
+      assert_includes err.message, "an upload never follows a redirect to another origin"
+      assert_equal ["api"], where
+    end
+  end
+
+  def test_o4_a_listed_host_takes_the_upload_bare
+    ctx, utility = ctx_for({ "hosts" => ["localhost"] })
+    res, err = utility.fetcher.call(ctx, self.class.bases["api"] + "/up-out", fetchdef("PUT", { "direction" => "write" }, "UP"))
+    assert_nil err
+    assert_equal 200, res["status"]
+    assert_equal "UP", @@arrivals[1]["body"]
+    refute_includes JSON.generate(@@arrivals[1]["headers"]), SECRET
+  end
+
+  def test_o5_a_stream_without_reopen_is_not_sent_again
+    ctx, utility = ctx_for
+    err = refused(*utility.fetcher.call(ctx, self.class.bases["api"] + "/up-in",
+      fetchdef("PUT", { "direction" => "write" }, StringIO.new("UP"))))
+    assert_includes err.message, "cannot be sent again"
+    assert_equal 1, @@arrivals.length
+  end
+
+  def test_o6_a_stream_with_reopen_is_sent_again_from_it
+    ctx, utility = ctx_for
+    reopened = 0
+    reopen = -> { reopened += 1; StringIO.new("UP") }
+    res, err = utility.fetcher.call(ctx, self.class.bases["api"] + "/up-in",
+      fetchdef("PUT", { "direction" => "write" }, StringIO.new("UP"), reopen))
+    assert_nil err
+    assert_equal 200, res["status"]
+    assert_equal 1, reopened
+    assert_equal ["UP", "UP"], @@arrivals.map { |a| a["body"] }
+    assert_includes @@arrivals[1]["headers"]["authorization"].to_s, SECRET
+  end
+
+  def test_o7_a_hosts_list_narrows_a_download
+    ctx, utility = ctx_for({ "hosts" => ["cdn.example.com"] })
+    err = refused(*utility.fetcher.call(ctx, self.class.bases["api"] + "/dl-out", fetchdef("GET", { "direction" => "read" })))
+    assert_equal "binary_redirect_refused", err.code
+    refute_includes err.message, CAPABILITY
+    assert_equal ["api"], where
+  end
+
+  def test_o8_the_hop_rule
+    ctx, = ctx_for
+    hop = lambda do |from, to, way = "read", listed = []|
+      c, = listed.empty? ? [ctx] : ctx_for({ "hosts" => listed })
+      DotwaveUtilities.hop_refusal(c, { "direction" => way }, {}, URI.parse(from), URI.parse(to))
+    end
+    assert_nil hop.call("https://a.test/x", "https://b.test/y")
+    refute_nil hop.call("https://a.test/x", "http://b.test/y")
+    refute_nil hop.call("https://a.test/x", "http://a.test/y")
+    refute_nil hop.call("https://127.0.0.1/x", "http://localhost/y")
+    refute_nil hop.call("http://a.test/x", "http://b.test/y")
+    refute_nil hop.call("http://a.test/x", "ftp://a.test/y")
+    assert_nil hop.call("http://127.0.0.1:1/x", "http://localhost:2/y")
+    assert_nil hop.call("http://a.test/x", "http://b.test/y", "read", ["b.test"])
+    refute_nil hop.call("https://a.test/x", "http://b.test/y", "read", ["b.test"])
+    refute_nil hop.call("https://a.test/x", "https://b.test/y", "write")
+  end
+
+  def limited(binary, method, path, transfer, body = nil)
+    ctx, utility = ctx_for(binary)
+    utility.fetcher.call(ctx, self.class.bases["limits"] + path, fetchdef(method, transfer, body))
+  end
+
+  def assert_timeout(err, kind, ms)
+    assert_kind_of DotwaveError, err
+    assert_equal "timeout", err.code
+    assert_equal({ "kind" => kind, "ms" => ms }, err.timeout)
+  end
+
+  def test_l1_nothing_answers_within_connect
+    res, err = limited({ "connect" => 60 }, "GET", "/silent", { "direction" => "read" })
+    assert_nil res
+    assert_timeout(err, "connect", 60)
+  end
+
+  def test_l2_l3_a_body_that_stops_fails_idle
+    ["/stall-headers", "/stall-body"].each do |path|
+      res, err = limited({ "idle" => 1000 }, "GET", path, { "direction" => "read" })
+      assert_nil err
+      assert_equal 200, res["status"]
+      failed = begin
+        read_all(res)
+        nil
+      rescue DotwaveError => e
+        e
+      end
+      assert_timeout(failed, "idle", 1000)
+    end
+  end
+
+  def test_l4_an_upload_the_server_never_reads_fails_idle
+    endless = Object.new
+    def endless.read(n = 65536, _buf = nil)
+      ("\0" * (n || 65536)).b
+    end
+    res, err = limited({ "idle" => 100 }, "PUT", "/stall-upload", { "direction" => "write" }, endless)
+    assert_nil res
+    assert_timeout(err, "idle", 100)
+  end
+
+  # The limit is many times the gap, for a loaded machine.
+  def test_l5_a_trickle_within_idle_arrives
+    res, err = limited({ "idle" => 1500 }, "GET", "/trickle", { "direction" => "read" })
+    assert_nil err
+    assert_equal "xxxxxxxx", read_all(res)
+  end
+
+  def test_l6_a_record_request_is_not_timed_by_the_limits
+    res, err = limited({ "connect" => 1, "idle" => 1 }, "GET", "/trickle", nil)
+    assert_nil err
+    assert_equal "xxxxxxxx", read_all(res)
+  end
+
+  def test_l7_the_timeout_feature_leaves_a_transfer_to_its_limits
+    # Made by name, so the suite outlives a trim that drops the feature.
+    feature = DotwaveFeatures.make_feature("timeout")
+    skip "this SDK was generated without the timeout feature" unless feature.get_name == "timeout"
+    run = lambda do |binary, path, transfer|
+      ctx, utility = ctx_for(binary)
+      feature.init(ctx, { "active" => true, "ms" => 50 })
+      ctx.utility.fetcher.call(ctx, self.class.bases["limits"] + path, fetchdef("GET", transfer))
+    end
+    res, err = run.call({ "idle" => 1500 }, "/trickle", { "direction" => "read" })
+    assert_nil err
+    assert_equal "xxxxxxxx", read_all(res)
+    res, = run.call({ "idle" => 1000 }, "/stall-body", { "direction" => "read" })
+    failed = begin
+      read_all(res)
+      nil
+    rescue DotwaveError => e
+      e
+    end
+    assert_timeout(failed, "idle", 1000)
+    _, err = run.call({ "connect" => 200 }, "/silent", { "direction" => "read" })
+    assert_timeout(err, "connect", 200)
+    _, err = run.call({}, "/silent", nil)
+    assert_equal "timeout", err.code
+    assert_nil err.timeout
+  end
+end

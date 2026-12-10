@@ -1,0 +1,8 @@
+name: dotwave
+values:
+  - key: base
+    value: https://api.dotwave.ai
+    enabled: true
+  - key: apikey
+    value: ""
+    enabled: true

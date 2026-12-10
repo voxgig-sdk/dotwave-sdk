@@ -1,0 +1,11 @@
+$kind: http-request
+id: "8958eaf5-3f72-5e3b-bc59-ba2d357eef41"
+description: |-
+  The `load` operation of **openapi**.
+
+  SDK: `client.Openapi().load()`
+url: "{{base}}/v1/openapi.json"
+method: GET
+headers:
+  Accept: application/json
+order: 1000

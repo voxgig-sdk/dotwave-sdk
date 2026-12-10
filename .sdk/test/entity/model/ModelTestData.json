@@ -1,0 +1,21 @@
+{
+  "existing": {
+    "model": {
+      "MODEL00": {},
+      "MODEL01": {},
+      "MODEL02": {}
+    }
+  },
+  "new": {
+    "model": {
+      "model_ref01": {}
+    }
+  },
+  "requests": {
+    "GET /v1/models": {
+      "provenance": "operation-contract",
+      "version": 2,
+      "source": "openapi3"
+    }
+  }
+}

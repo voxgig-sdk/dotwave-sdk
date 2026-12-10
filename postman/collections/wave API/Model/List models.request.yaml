@@ -1,0 +1,21 @@
+$kind: http-request
+id: "3a5f3104-7530-52bd-a952-74071bc3a883"
+description: |-
+  The `list` operation of **model**.
+
+  SDK: `client.Model().list()`
+url: "{{base}}/v1/models"
+method: GET
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      const body = (() => { try { return pm.response.json() } catch (e) { return null } })()
+      const at = (rec, path) => path.split(".").reduce((n, k) => null == n ? n : n[k], rec)
+      const rec = (body?.["data"] || [])[0]
+      if (pm.response.code < 300 && null != rec) {
+        if (null != at(rec, "id") && !pm.collectionVariables.get("model_id")) pm.collectionVariables.set("model_id", String(at(rec, "id")))
+      }
+    language: text/javascript
+order: 1000

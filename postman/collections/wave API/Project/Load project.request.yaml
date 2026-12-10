@@ -1,0 +1,11 @@
+$kind: http-request
+id: f6738288-d85c-5df6-881e-a37a90858b91
+description: |-
+  The `load` operation of **project**.
+
+  SDK: `client.Project().load()`
+url: "{{base}}/v1/project"
+method: GET
+headers:
+  Accept: application/json
+order: 1000

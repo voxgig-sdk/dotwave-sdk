@@ -1,0 +1,50 @@
+
+main: kit: target: php: {
+
+  title: PHP
+  ext: php
+  comment: line: "//"
+  module: name: 'dotwave'
+  base: 'node_modules/@voxgig/sdkgen/project/.sdk'
+  package: '@voxgig/sdkgen'
+  srcfeature: false
+
+  # Applicability (docs/design/feature-tags.md): a vendored sekreto port
+  # (tm/php/feature/secrets/) and the hmac signer (`sign`) live here.
+  codec: tier: 'resumable'
+
+  provides: { sekreto: true, schema: true, binary: true, sign: true }
+  sign: digest: ['sha256', 'sha512']
+
+  # Files earlier toolchains generated that this target has RETIRED
+  # (vendor-tag rollout): the struct-corpus runner (test/Runner.php is
+  # support-only and RETAINED). `doctor` reports leftovers; `doctor
+  # prune` deletes them.
+  superseded: [
+    'test/StructRunner.php'
+  ]
+
+  deps: &: {
+    kind: *'prod' | string
+  }
+
+  # struct utility is vendored under tm/php/utility/struct - no manifest dep needed
+  deps: {}
+}
+
+
+main: kit: feature: &: target: php: deps: &: {
+  kind: *'prod' | string
+}
+
+
+main: kit: target: php: publish: {
+  registry: {
+    name: 'packagist'
+    url: 'https://packagist.org'
+    vault: { alias: 'packagist', env: 'PACKAGIST_API_TOKEN' }
+  }
+}
+
+
+main: kit: target: php: make: unix: ['publish', 'test']

@@ -1,0 +1,70 @@
+{
+  point: "warning"
+  note: "header parameter `authorization` of POST /v1/chat/completions ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of POST /v1/live/client_secrets ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/models ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/project ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of POST /v1/realtime/client_secrets ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/sessions ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/sessions/{session_id} ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of DELETE /v1/sessions/{session_id} ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/usage ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/usage/export ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/usage/llm ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
+
+
+{
+  point: "warning"
+  note: "header parameter `authorization` of GET /v1/usage/normalized-meter-events ignored: OpenAPI ignores Accept, Content-Type and Authorization header parameters"
+}
