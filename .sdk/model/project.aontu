@@ -1,0 +1,69 @@
+# Project overlay — YOURS. The scaffold creates this file once and never
+# overwrites it.
+#
+# Most of model/ is toolchain-derived and is deliberately regenerated so that
+# toolchain fixes propagate; this file, the guide, and the target, feature and
+# edition indexes are kept. Put anything here that is a decision about THIS
+# project rather than a fact about the API.
+#
+# Included LAST by sdk.aontu, after target/target-index.aontu, because a key
+# under main.kit.target.<t> can only refine a target that has already been
+# defined. Declared earlier, the model build fails with "Cannot unify value:
+# nil with value: string / key ext value was: nil", which names nothing that
+# would lead you here.
+#
+# The release version each generated manifest declares (package.json,
+# pyproject.toml, the gemspec, the rockspec) and that the port Makefiles tag:
+#
+#   main: kit: target: ts: publish: version: '1.2.3'
+#
+# Per target, because ports publish to different registries on different
+# clocks. Set every target to the same value for a lockstep repo.
+#
+# A published package name that does not follow the derivation:
+#
+#   main: kit: target: ts: publish: registry: package: '@scope/name'
+#
+# How an add, or a re-scaffold, treats a file in .sdk the project changed:
+# merged with the update (the default), or overwritten, for a project
+# regenerated in full from the toolchain:
+#
+#   main: kit: copies: 'overwrite'
+# Build set (2026-12-10): TypeScript, Python, Go, PHP, Ruby and Lua, the Go
+# CLI and MCP server, Postman collections, the standard features (including
+# secrets) and a GitHub Pages documentation site. go-mcp serves list and load
+# over .wave's REST API; its write tools stay off, the default
+# (main: kit: target: 'go-mcp': tool: write: true would add them).
+main: kit: doc: edition: 'github-pages': active: true
+# GitHub Pages is enabled for this repository, so generated documentation
+# may link the site.
+main: kit: doc: edition: 'github-pages': published: true
+# Palette, from the tokens of .wave's own documentation stylesheet: --blue
+# #3150bc, --blue-light #acbcff, the page --paper #f9f9fb and the text --ink
+# #2e2e38. Light only, as their docs are. Links take the blue, 6.65:1 on the
+# page. The light blue is 1.75:1 there, and their stylesheet keeps it for the
+# dark band, so it is the accent and never text. The dark pair is their
+# --night #14141d with --paper on it, 17.4:1.
+main: kit: doc: style: mode: 'light'
+main: kit: doc: style: color: {
+  primary: '#3150bc'
+  accent: '#acbcff'
+  background: '#f9f9fb'
+  text: '#2e2e38'
+  darkBackground: '#14141d'
+  darkText: '#f9f9fb'
+}
+# Published package names, declared so a change in the generator's naming
+# rule cannot rename a released package.
+main: kit: target: ts: publish: registry: package: '@voxgig-sdk/dotwave-sdk'
+main: kit: target: py: publish: registry: package: 'voxgig-sdk-dotwave-sdk'
+main: kit: target: lua: publish: registry: package: 'voxgig-sdk-dotwave-sdk'
+main: kit: target: php: publish: registry: package: 'voxgig-sdk/dotwave-sdk'
+main: kit: target: rb: publish: registry: package: 'voxgig-sdk-dotwave-sdk'
+# --- cedar: copies (written by cedar-regen.sh, do not hand-edit)
+# Regenerated in full: not listed in admin data/customized.csv.
+main: kit: copies: 'overwrite'
+# --- end cedar: copies
+# --- cedar: secrets active (written by cedar-regen.sh, do not hand-edit)
+main: kit: feature: secrets: active: true
+# --- end cedar: secrets active

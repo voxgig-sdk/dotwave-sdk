@@ -1,0 +1,37 @@
+# Guide
+
+@"@voxgig/apidef/model/guide.aontu"
+
+@"./base-guide.aontu"
+
+
+# SECURITY. The definition declares no security scheme. It models the API key
+# as two optional header parameters on each operation, `authorization` and
+# `x-api-key`, so a reader of the definition sees twelve operations that take
+# an optional header and none that needs a credential. .wave's documentation
+# says the key authenticates every REST call, sent as `Authorization: Bearer
+# wk_...` or in an `X-API-Key` header. The guide declares the second: it is
+# the header the definition names on every operation that takes the key, so
+# the key the client is given goes out as the parameter the definition
+# declares. .wave reads either header as the key: on 2026-12-10 a made-up key
+# in each was refused as `invalid_api_key`, and no key as `missing_api_key`.
+
+guide: security: apikey: { type: 'apiKey', in: 'header', name: 'x-api-key' }
+
+# WHICH OPERATIONS NEED THE KEY. A declared scheme says nothing about any one
+# operation, so each is stated here. Every operation takes the key but the
+# OpenAPI document, the one route the definition gives no key parameter.
+
+guide: entity: client_secret: path: "/v1/live/client_secrets": op: create: contract: security: [{ apikey: [] }]
+guide: entity: client_secret: path: "/v1/realtime/client_secrets": op: create: contract: security: [{ apikey: [] }]
+guide: entity: completion: path: "/v1/chat/completions": op: create: contract: security: [{ apikey: [] }]
+guide: entity: model: path: "/v1/models": op: list: contract: security: [{ apikey: [] }]
+guide: entity: normalized_meter_event: path: "/v1/usage/normalized-meter-events": op: load: contract: security: [{ apikey: [] }]
+guide: entity: project: path: "/v1/project": op: load: contract: security: [{ apikey: [] }]
+guide: entity: session: path: "/v1/sessions": op: list: contract: security: [{ apikey: [] }]
+guide: entity: session: path: "/v1/sessions/{session_id}": op: load: contract: security: [{ apikey: [] }]
+guide: entity: session: path: "/v1/sessions/{session_id}": op: remove: contract: security: [{ apikey: [] }]
+guide: entity: usage: path: "/v1/usage": op: list: contract: security: [{ apikey: [] }]
+guide: entity: usage: path: "/v1/usage/export": op: load: contract: security: [{ apikey: [] }]
+guide: entity: usage: path: "/v1/usage/llm": op: load: contract: security: [{ apikey: [] }]
+guide: entity: openapi: path: "/v1/openapi.json": op: load: contract: security: []

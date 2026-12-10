@@ -1,0 +1,128 @@
+# README wording — YOURS. The scaffold creates this file once and never
+# overwrites it.
+#
+# A slot set here words the generated README files over the same slot of
+# main.kit.info, where apidef puts the spec's metadata. A slot left out keeps
+# the spec's wording. Text edited into a generated README is lost on the next
+# generate; text here is not.
+#
+#   main: kit: text: {
+#     tagline: 'Payments, invoices and refunds from TypeScript, Go and Python.'
+#     summary: 'Acme Pay is a payments API for marketplaces.'
+#     entity_desc: { invoice: 'A bill sent to a customer.' }
+#   }
+#
+# The slots are title, summary, website, tagline, about_md, homepage,
+# docs_url, meta_source and entity_desc. Any other key fails the model build.
+
+# Written in our own words: the summary, the about text and the entity
+# descriptions do not quote .wave's documentation.
+main: kit: text: {
+  title: '.wave API'
+  summary: ".wave runs models for real-time AI: full-duplex voice conversations, streaming speech-to-text and chat completions. Its REST API makes the short-lived client secrets that open a session's WebSocket from a browser, lists the models a project can use, and reads the project's limits, session records and usage."
+  website: 'https://dotwave.ai'
+  docs_url: 'https://dotwave.ai/docs/'
+  about_md: `**Credentials.** .wave issues an API key at signup, prefixed \`wk_\`, and its console makes more.
+Pass it as the \`apikey\` option; the SDK sends it in the \`x-api-key\` header. .wave's REST API
+takes the key there or as \`Authorization: Bearer ...\`. Its definition models both as optional
+header parameters on each operation and declares no security scheme, so this SDK declares the
+header, and which calls need it, in its own model (\`.sdk/model/guide/guide.aontu\`). The base
+URL is \`https://api.dotwave.ai\`. The CLI and the MCP server read the key from
+\`DOTWAVE_APIKEY\`.
+
+\`\`\`ts
+import { DotwaveSDK } from '@voxgig-sdk/dotwave-sdk'
+
+const client = new DotwaveSDK({ apikey: process.env.DOTWAVE_APIKEY })
+
+// The project behind the key: what it may open, and its limits.
+const project = await client.Project().load()
+console.log(project.data().enabled_models, project.data().limits)
+
+// A client secret for one Live session. The browser gets the value and the
+// socket address; the API key stays on the server.
+const secret = await client.ClientSecret().create({
+  expires_after: { anchor: 'created_at', seconds: 60 },
+  session: { type: 'live', model: 'nemotron-voicechat' },
+  metadata: { room: 'support-42' },
+})
+const { value, session } = secret.data()
+console.log(value, session.live_url)
+
+// Afterwards, the session records: how each ended and what it used.
+const sessions = await client.Session().list()
+for (const item of sessions) {
+  console.log(item.data().id, item.data().status, item.data().close_reason, item.data().usage)
+}
+\`\`\`
+
+A transcription session and the usage it ran up, in Python:
+
+\`\`\`python
+import os
+from dotwave_sdk import DotwaveSDK
+
+client = DotwaveSDK({"apikey": os.environ.get("DOTWAVE_APIKEY")})
+
+# The models this key can open.
+for model in client.Model().list():
+    print(model.data_get().get("id"))
+
+# A client secret for one streaming transcription session.
+secret = client.ClientSecret().create({
+    "$action": "realtime",
+    "session": {
+        "type": "transcription",
+        "audio": {"input": {"transcription": {"model": "nemotron-asr-streaming", "language": "pt-BR"}}},
+    },
+})
+print(secret.data_get().get("value"))
+
+# What the project used, by model.
+for group in client.Usage().list({"group_by": "model"}):
+    record = group.data_get()
+    print(record.get("key"), record.get("cost_usd"))
+\`\`\`
+
+**Sessions run on a WebSocket, which is not here.** A client secret opens one session: hand its
+\`value\` and \`session.live_url\` to the browser, which connects with any WebSocket client.
+\`ClientSecret\` create makes a secret for a Live session; with \`$action: 'realtime'\` it makes one
+for a transcription session. The sockets themselves (\`/v1/live/sessions\`, \`/v1/realtime\` and
+\`/v1/listen\`) are not OpenAPI operations, so the definition holds none of them and neither does
+this SDK.
+
+**Usage.** \`Usage\` list groups the totals by day or by model. Its \`export\` and \`llm\` actions
+answer the raw export and the LLM usage, both of which the definition leaves untyped.
+\`NormalizedMeterEvent\` answers newline-delimited JSON, so it is read as bytes, with
+\`client.NormalizedMeterEvent().binary().bytes()\`: one JSON object per line.
+
+**Scope.** All 13 operations in .wave's published definition (v1, public beta) are here, as 8
+entities, as the generator read them: no entity was corrected by hand.
+
+**Known rough edges.**
+
+- Chat completions does not work yet. \`Completion\` create sends the request, but .wave answers
+  it only as a server-sent event stream and these clients read JSON, so the call ends in a
+  \`response_content_type\` error. .wave's own guide uses the OpenAI SDK for chat completions,
+  with the base URL changed.
+- The time window of the usage events (\`from\`, \`to\`) is set on the client, as
+  \`params: { from, to }\`: a read of bytes takes no query of its own yet.
+- A model record has no typed fields. The definition gives it two shapes, one for speech
+  models and one for text models, and the generator does not merge them.
+
+**Not yet run with a key.** Three calls went to .wave itself. \`Openapi\` load, the one call
+that needs no key, read the definition back. \`Model\` list was refused as \`missing_api_key\`
+with no key and as \`invalid_api_key\` with a made-up one, so .wave reads the header this SDK
+sends. Every other request was checked against the definition with a local server.`
+
+  entity_desc: {
+    client_secret: "A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session."
+    completion: "A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails."
+    model: 'A model the project can open: list them.'
+    normalized_meter_event: "The project's metered usage events as newline-delimited JSON, read as bytes."
+    openapi: 'The OpenAPI document of the API itself: load it. It needs no key.'
+    project: "The project the key belongs to: its enabled models, its limits and the month's spend so far."
+    session: 'The record of one session, with its status, timings, close reason and usage: list them by time and status, read one, or delete one.'
+    usage: "The project's usage totals and cost, grouped by day or by model: list them, or take the raw export and the LLM usage through the export and llm actions."
+  }
+}
