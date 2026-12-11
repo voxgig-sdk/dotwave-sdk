@@ -12,17 +12,31 @@ Learn more about Voxgig SDKs at [voxgig.com/sdk](https://voxgig.com/sdk/).
 
 Full documentation for this SDK: [https://voxgig-sdk.github.io/dotwave-sdk/](https://voxgig-sdk.github.io/dotwave-sdk/)
 
+The semantic entities of the .wave API, and the links between them. An arrow's label says where its link appears: `field`, a field holds the other entity's id; `segment`, the entity's path sits under the other's. Select an entity to go to its row in [Entities](#entities).
+
 ```mermaid
 flowchart LR
   e_project["Project"]
   e_session["Session"]
   e_usage["Usage"]
   e_normalized_meter_event["NormalizedMeterEvent"]
+  e_client_secret["ClientSecret"]
+  e_completion["Completion"]
+  e_model["Model"]
+  e_openapi["Openapi"]
   e_project -- field --> e_session
   e_usage -- segment --> e_normalized_meter_event
+  e_client_secret ~~~ e_completion
+  e_model ~~~ e_openapi
+  click e_project href "https://github.com/voxgig-sdk/dotwave-sdk#entity-project"
+  click e_session href "https://github.com/voxgig-sdk/dotwave-sdk#entity-session"
+  click e_usage href "https://github.com/voxgig-sdk/dotwave-sdk#entity-usage"
+  click e_normalized_meter_event href "https://github.com/voxgig-sdk/dotwave-sdk#entity-normalized_meter_event"
+  click e_client_secret href "https://github.com/voxgig-sdk/dotwave-sdk#entity-client_secret"
+  click e_completion href "https://github.com/voxgig-sdk/dotwave-sdk#entity-completion"
+  click e_model href "https://github.com/voxgig-sdk/dotwave-sdk#entity-model"
+  click e_openapi href "https://github.com/voxgig-sdk/dotwave-sdk#entity-openapi"
 ```
-
-Also: ClientSecret, Completion, Model, Openapi.
 
 > TypeScript, Python, PHP, Go, Ruby, Lua SDKs, a CLI with an interactive REPL, an MCP server for AI agents, and the Postman collections package — all generated from one OpenAPI spec by [@voxgig/sdkgen](https://github.com/voxgig/sdkgen).
 
@@ -301,14 +315,14 @@ The API exposes 8 entities:
 
 | Entity | Description | API path |
 | --- | --- | --- |
-| **ClientSecret** | A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session. | `/v1/live/client_secrets` |
-| **Completion** | A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails. | `/v1/chat/completions` |
-| **Model** | A model the project can open: list them. | `/v1/models` |
-| **NormalizedMeterEvent** | The project's metered usage events as newline-delimited JSON, read as bytes. | `/v1/usage/normalized-meter-events` |
-| **Openapi** | The OpenAPI document of the API itself: load it. It needs no key. | `/v1/openapi.json` |
-| **Project** | The project the key belongs to: its enabled models, its limits and the month's spend so far. | `/v1/project` |
-| **Session** | The record of one session, with its status, timings, close reason and usage: list them by time and status, read one, or delete one. | `/v1/sessions` |
-| **Usage** | The project's usage totals and cost, grouped by day or by model: list them, or take the raw export and the LLM usage through the export and llm actions. | `/v1/usage` |
+| <a id="entity-client_secret"></a>**ClientSecret** | A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session. | `/v1/live/client_secrets` |
+| <a id="entity-completion"></a>**Completion** | A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails. | `/v1/chat/completions` |
+| <a id="entity-model"></a>**Model** | A model the project can open: list them. | `/v1/models` |
+| <a id="entity-normalized_meter_event"></a>**NormalizedMeterEvent** | The project's metered usage events as newline-delimited JSON, read as bytes. | `/v1/usage/normalized-meter-events` |
+| <a id="entity-openapi"></a>**Openapi** | The OpenAPI document of the API itself: load it. It needs no key. | `/v1/openapi.json` |
+| <a id="entity-project"></a>**Project** | The project the key belongs to: its enabled models, its limits and the month's spend so far. | `/v1/project` |
+| <a id="entity-session"></a>**Session** | The record of one session, with its status, timings, close reason and usage: list them by time and status, read one, or delete one. | `/v1/sessions` |
+| <a id="entity-usage"></a>**Usage** | The project's usage totals and cost, grouped by day or by model: list them, or take the raw export and the LLM usage through the export and llm actions. | `/v1/usage` |
 
 The operations available across these entities are **list**, **load**, **create**, **remove** — see each entity's
 own list above for exactly which it supports.
