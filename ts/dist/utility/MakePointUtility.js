@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.makePoint = makePoint;
 const BinaryUtility_1 = require("./BinaryUtility");
 const ParamUtility_1 = require("./ParamUtility");
-const PrepareMethodUtility_1 = require("./PrepareMethodUtility");
+const OptionUtility_1 = require("./OptionUtility");
 const OpKeyUtility_1 = require("./OpKeyUtility");
 function terminalParam(point) {
     const parts = point.parts;
@@ -92,12 +92,13 @@ function selectPoint(ctx) {
     }
     const getprop = ctx.utility.struct.getprop;
     const op = ctx.op;
-    const options = ctx.options;
-    if (!(0, OpKeyUtility_1.opKeys)(ctx).some((key) => (0, PrepareMethodUtility_1.allowed)(options.allow.op, key))) {
+    const allowop = (0, OptionUtility_1.option)(ctx, OptionUtility_1.DERIVED.allowop);
+    if (!(0, OpKeyUtility_1.opKeys)(ctx).some((key) => (0, OptionUtility_1.allows)(allowop, key))) {
         const action = (0, OpKeyUtility_1.opAction)(ctx);
         return ctx.error('point_op_allow', 'Operation "' + op.name +
             (null == action ? '' : ':' + action) +
-            '" not allowed by SDK option allow.op value: "' + options.allow.op + '"');
+            '" not allowed by SDK option ' + OptionUtility_1.OPTION['allow.op'].path + ' value: "' +
+            (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['allow.op']) + '"');
     }
     if (0 === op.points.length) {
         return ctx.error('point_no_points', 'Operation "' + op.name + '" has no endpoint definitions.');

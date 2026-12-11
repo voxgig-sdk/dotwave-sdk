@@ -9,7 +9,7 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, Iterator
 from urllib.parse import SplitResult, parse_qsl, urljoin, urlsplit
 
-from dotwave_sdk.utility.voxgig_struct import voxgig_struct as vs
+from dotwave_sdk.utility.option import feature_options
 
 if TYPE_CHECKING:
     from dotwave_sdk.core.context import DotwaveContext
@@ -39,12 +39,7 @@ def transfer_of(ctx: Any, fetchdef: dict[str, Any] | None) -> dict[str, Any] | N
 # The binary feature's options as the client was given them: the rule holds
 # whether or not the feature is active.
 def binary_options(ctx: Any) -> dict[str, Any]:
-    options = getattr(ctx, "options", None)
-    client = getattr(ctx, "client", None)
-    if options is None and client is not None:
-        options = client.options_map()
-    opts = vs.getpath(options, ["feature", "binary"])
-    return opts if isinstance(opts, dict) else {}
+    return feature_options(ctx, "binary")
 
 
 # The largest whole number every target holds exactly: no length, offset or
@@ -329,13 +324,14 @@ def _timeout_kind(err: Any) -> str | None:
 
 
 # A body read under the limits: each chunk is a byte moved, and once a limit
-# has expired no read is taken again.
+# has expired no read is taken again. Its end closes it, and it is closed once.
 class _TickingBody:
     def __init__(self, inner: Any, timer: _Timer,
                  release: Callable[[], None] | None = None) -> None:
         self._inner = inner
         self._timer = timer
         self._release = release
+        self._shut = False
 
     def read(self, size: int = -1) -> Any:
         if self._timer.expired is not None:
@@ -376,6 +372,9 @@ class _TickingBody:
         if self._release is not None:
             self._release()
             self._release = None
+        if self._shut:
+            return
+        self._shut = True
         close = getattr(self._inner, "close", None)
         if callable(close):
             close()

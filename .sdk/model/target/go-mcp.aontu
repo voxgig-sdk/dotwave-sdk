@@ -12,6 +12,8 @@ main: kit: target: 'go-mcp': {
   package: '@voxgig/sdkgen'
   surface: 'mcp'
   consumes: 'go'
+  # Each option it sets for the client goes at the path its record gives.
+  provides: { option: true }
 
   phase: {
     entity:     { active: false }

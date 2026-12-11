@@ -9,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	vs "github.com/voxgig-sdk/dotwave-sdk/go/utility/struct"
-
 	"github.com/voxgig-sdk/dotwave-sdk/go/core"
+	"github.com/voxgig-sdk/dotwave-sdk/go/utility"
 )
 
 type RetryFeature struct {
@@ -74,6 +73,9 @@ func (f *RetryFeature) withRetry(ctx *core.Context, url string, fetchdef map[str
 				return res, err
 			}
 			if nil == reopen {
+				if nil != err {
+					utility.CancelBody(res)
+				}
 				return nil, spentRetry(ctx, res, err)
 			}
 		}
@@ -86,6 +88,10 @@ func (f *RetryFeature) withRetry(ctx *core.Context, url string, fetchdef map[str
 
 		wait := f.backoff(res, attempt, minDelay, maxDelay, factor)
 		f.track(attempt+1, res, err, wait)
+		// A transport may return an answer beside its error.
+		if nil != err {
+			utility.CancelBody(res)
+		}
 		if werr := fwait(f.options, signal, wait); werr != nil {
 			return nil, werr
 		}
@@ -107,7 +113,7 @@ func retriableStream(ctx *core.Context, fetchdef map[string]any) bool {
 		return true
 	}
 	name := "idempotency-key"
-	if h, ok := vs.GetPath(ctx.Options, []any{"feature", "idempotency", "header"}).(string); ok && "" != h {
+	if h, ok := core.FeatureOption(ctx, "idempotency", "header").(string); ok && "" != h {
 		name = h
 	}
 	return "" != core.HeaderValue(fetchdef["headers"], name)

@@ -257,16 +257,36 @@ new DotwaveSDK(options?: {
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `apikey` | `string` | API key for authentication. |
-| `base` | `string` | Base URL of the API server. |
-| `prefix` | `string` | URL path prefix prepended to all requests. |
-| `suffix` | `string` | URL path suffix appended to all requests. |
-| `headers` | `object` | Headers sent with every request. |
-| `params` | `object` | Defaults for the path and query parameters an operation declares, keyed by the model's name or the API's: used where the call and the entity give none, and for the placeholders of a direct request's path. A parameter no operation declares is never sent. |
-| `feature` | `object` | Feature activation flags. |
-| `extend` | `Feature[]` | Additional feature instances to load. |
-| `system` | `object` | System overrides, such as a custom fetch function. |
-| `tls` | `object` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
+| `apikey` | string | The API key the client authenticates with. |
+| `auth` | map | How the client sends its credential, set key by key in the rows that follow it. Null sends no credential, even where one is set. |
+| `auth.basic` | boolean | Whether the API key is sent as an HTTP Basic credential. |
+| `auth.in` | string | Where the credential is sent: `header`, `query` or `cookie`. Empty is the header. |
+| `auth.name` | string | The header, query parameter or cookie that carries the credential. Empty is the name the API declares. |
+| `auth.prefix` | string | The scheme word sent before the credential, such as `Bearer`. Empty sends the credential alone. |
+| `base` | string | The base URL every request path is joined to. |
+| `prefix` | string | A path added before every request path. |
+| `server` | string \| map \| nil | The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty base URL option wins. |
+| `suffix` | string | A path added after every request path. |
+| `headers` | map | Headers sent with every request, keyed by header name. |
+| `params` | map | Default values for path and query parameters, keyed by parameter name. A value given on the call or the entity wins, and an operation never receives a parameter it does not declare. |
+| `maxBuffer` | number \| nil | The most bytes a response body read into memory may hold. Unset, the client allows 16 MiB. |
+| `system.fetch` | any | A transport function the client sends every request through, in place of its own. |
+| `test.active` | boolean | Whether the client is in test mode. |
+| `test.entity` | map | Test-mode settings, keyed by entity name. |
+| `tls.ca` | string | A PEM certificate authority, trusted in place of the system's. |
+| `tls.fingerprint` | string | The SHA-256 fingerprint of the one server certificate to trust. |
+| `allow.method` | string | The HTTP methods the client may send, comma-separated. |
+| `allow.op` | string | The operations the client may call, comma-separated, each an operation key such as `load` or `<entity>.<op>`. |
+| `clean.active` | boolean | Whether the client masks credentials in everything it emits. |
+| `clean.hint` | string | How many trailing characters of a masked value stay visible. |
+| `clean.keys` | string | Field names whose values are masked, comma-separated, matched by containment ignoring case, `-` and `_`. |
+| `clean.mask` | string | The text that replaces a masked value. |
+| `clean.min` | string | The length of the shortest value the client registers for masking. |
+| `clean.values` | string | Further values to mask wherever they appear, comma-separated. |
+| `entity` | map | Settings per entity, keyed by entity name. |
+| `extend` | any | Feature instances to add to the client, beside those its options switch on. |
+| `feature` | map | Settings per feature, keyed by feature name. Each feature lists its own options. |
+| `utility` | map | Utilities to use in place of the client's own, keyed by utility name. |
 
 #### Methods
 
@@ -305,7 +325,7 @@ Each entity has only the operations its model declares; see its section below.
 | `create` | `create(reqdata?, ctrl?): Promise<Entity>` | Create a new entity, and return it. |
 | `remove` | `remove(reqmatch?, ctrl?): Promise<Entity>` | Remove an entity, and return it marked as deleted. |
 | `data` | `data(data?: Partial<Entity>): Entity` | Get or set entity data. |
-| `match` | `match(match?: Partial<Entity>): Partial<Entity>` | Get or set entity match criteria. |
+| `match` | `match(match?: EntityMatch): EntityMatch` | Get or set entity match criteria. Its type, `<Name>Match`, takes any field of the record and any path parameter of the entity's routes. |
 | `make` | `make(): Entity` | Create a new instance with the same options. |
 | `client` | `client(): DotwaveSDK` | Return the parent SDK client. |
 | `entopts` | `entopts(): object` | Return a copy of the entity options. |

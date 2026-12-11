@@ -16,12 +16,13 @@ import type {
 
 import type {
   Usage,
+  UsageMatch,
   UsageLoadMatch,
   UsageListMatch,
 } from '../DotwaveTypes'
 
 
-class UsageEntity extends DotwaveEntityBase<Usage> {
+class UsageEntity extends DotwaveEntityBase<Usage, UsageMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

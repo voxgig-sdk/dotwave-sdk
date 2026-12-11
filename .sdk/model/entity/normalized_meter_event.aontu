@@ -80,5 +80,10 @@ main: kit: entity: normalized_meter_event: {
   }
 
 
+  relations: {
+    ancestors: [
+      [{ kind: "segment", entity: path("$.main.kit.entity.usage") }]
+    ]
+  }
 
 }

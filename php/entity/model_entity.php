@@ -142,7 +142,7 @@ class ModelEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Model fields).
+     * @param array $args Match filter (Model fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class ModelEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Model fields).
+     * @return array The current match filter (Model fields, and path parameters of its routes).
      */
     public function match_get()
     {

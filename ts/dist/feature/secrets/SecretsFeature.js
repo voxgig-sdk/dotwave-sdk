@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SecretsFeature = void 0;
 const BaseFeature_1 = require("../base/BaseFeature");
 const FetcherUtility_1 = require("../../utility/FetcherUtility");
+const OptionUtility_1 = require("../../utility/OptionUtility");
 const sekreto_1 = require("./sekreto");
 // The plugin DEFINITIONS the model selected for this feature, emitted by
 // Config generically from the catalogue's active `plugin.def` entries.
@@ -72,14 +73,12 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
     _renewat;
     init(ctx, fopts) {
         const client = ctx.client;
-        const options = ctx.options;
         this._client = client;
         // What PrepareAuth was generated from: the config declares auth only
         // where it places a credential, and composes Basic where the primary or
         // a scheme the caller may choose is Basic.
-        const declared = ctx.config?.options?.auth;
-        this._declared = null != declared;
-        this._basic = true === declared?.basic ||
+        this._declared = null != (0, OptionUtility_1.configOption)(ctx, OptionUtility_1.OPTION.auth);
+        this._basic = true === (0, OptionUtility_1.configOption)(ctx, OptionUtility_1.OPTION['auth.basic']) ||
             (ctx.config?.schemes || []).some((s) => 'basic' === s?.kind);
         this._secretname = 'string' === typeof fopts.name &&
             '' !== fopts.name ? fopts.name : 'apikey';
@@ -105,7 +104,7 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
             }
         };
         if (null == this._exchange) {
-            give(this._secretname, options.apikey);
+            give(this._secretname, (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.apikey));
         }
         else if (GRANT_CLIENT === this._exchange.grant) {
             give(CLIENT_ID, xopts.clientid);
@@ -147,7 +146,7 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
     }
     // PrepareAuth's decision: auth the config declares, not suppressed by `auth: null`.
     _authon() {
-        return this._declared && null != this._client._options.auth;
+        return this._declared && null != (0, OptionUtility_1.option)(this._client._rootctx, OptionUtility_1.OPTION.auth);
     }
     _register(value) {
         const ctx = this._client._rootctx;
@@ -209,7 +208,7 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
         if (null != this._cred && '' !== this._cred) {
             return true;
         }
-        const apikey = this._client._options.apikey;
+        const apikey = (0, OptionUtility_1.option)(this._client._rootctx, OptionUtility_1.OPTION.apikey);
         // A starting access token is spent before one is bought: if it is stale
         // the API answers 401 and the transport wrapper buys another.
         this._cred = 'string' === typeof apikey && '' !== apikey ? apikey : await this._buy();
@@ -258,18 +257,18 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
             for (const [value, name, option] of held) {
                 if (null == value || '' === value) {
                     throw new Error("secrets: no client credentials: the provider chain has no '" +
-                        name + "', and feature.secrets.exchange." + option + " is unset");
+                        name + "', and " + (0, OptionUtility_1.featurePath)('secrets', 'exchange') + '.' + option + " is unset");
                 }
             }
         }
         else if (null == this._refresh || "" === this._refresh) {
             throw new Error("secrets: no refresh token: the provider chain has no '" +
-                this._secretname + "', and feature.secrets.exchange.refresh is unset");
+                this._secretname + "', and " + (0, OptionUtility_1.featurePath)('secrets', 'exchange') + ".refresh is unset");
         }
-        const options = this._client.options();
-        const base = String(options.base || "").replace(/\/+$/, "");
+        const rootctx = this._client._rootctx;
+        const base = String((0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION.base) || "").replace(/\/+$/, "");
         const url = '' !== x.url ? x.url : base + "/" + String(x.path).replace(/^\/+/, "");
-        const fetch = options.system && options.system.fetch;
+        const fetch = (0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION['system.fetch']);
         if ("function" !== typeof fetch) {
             throw new Error("secrets: no fetch implementation for the token exchange");
         }
@@ -377,17 +376,18 @@ class SecretsFeature extends BaseFeature_1.BaseFeature {
             delete fetchdef.headers.authorization;
             return;
         }
-        const auth = this._client._options.auth;
+        const rootctx = this._client._rootctx;
+        const authname = (0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION['auth.name']);
         // The header prepareAuth wrote: auth.name, lower-cased.
-        const name = "string" === typeof auth.name && "" !== auth.name ?
-            auth.name.toLowerCase() : "authorization";
-        const value = this._basic && true === auth.basic ? this._pair(token) : token;
-        const prefix = auth.prefix;
+        const name = "string" === typeof authname && "" !== authname ?
+            authname.toLowerCase() : "authorization";
+        const value = this._basic && true === (0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION['auth.basic']) ? this._pair(token) : token;
+        const prefix = (0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION['auth.prefix']);
         fetchdef.headers[name] = prefix ? prefix + " " + value : value;
     }
     // Under Basic the token is the key half, as apikey is: prepareAuth's pair.
     _pair(token) {
-        const secret = this._client._options.secret;
+        const secret = (0, OptionUtility_1.option)(this._client._rootctx, OptionUtility_1.OPTION.password);
         const pair = Buffer.from(token + ":" + (null == secret ? "" : secret)).toString("base64");
         this._register(pair);
         return pair;

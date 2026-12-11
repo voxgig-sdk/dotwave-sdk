@@ -456,6 +456,7 @@ local function make_config()
         },
         ["relations"] = {
           ["ancestors"] = setmetatable({}, { __jsontype = "array" }),
+          ["area"] = "$.main.kit.area.chat",
         },
       },
       ["model"] = {
@@ -580,7 +581,14 @@ local function make_config()
           },
         },
         ["relations"] = {
-          ["ancestors"] = setmetatable({}, { __jsontype = "array" }),
+          ["ancestors"] = {
+            {
+              {
+                ["entity"] = "$.main.kit.entity.usage",
+                ["kind"] = "segment",
+              },
+            },
+          },
         },
       },
       ["openapi"] = {
@@ -1035,7 +1043,15 @@ local function make_config()
           },
         },
         ["relations"] = {
-          ["ancestors"] = setmetatable({}, { __jsontype = "array" }),
+          ["ancestors"] = {
+            {
+              {
+                ["entity"] = "$.main.kit.entity.project",
+                ["kind"] = "field",
+                ["via"] = "project_id",
+              },
+            },
+          },
         },
       },
       ["usage"] = {

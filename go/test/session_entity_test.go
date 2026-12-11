@@ -78,9 +78,9 @@ func TestSessionEntity(t *testing.T) {
 			_, hasStreaming = fm["streaming"]
 		}
 		if hasStreaming {
-			streamSdk := sdk.TestSDK(seed, map[string]any{
+			streamSdk := sdk.TestSDK(seed, atPath(map[string]any{
 				"feature": map[string]any{"streaming": map[string]any{"active": true}},
-			})
+			}))
 			var got []any
 			for si := range streamSdk.Session(nil).Stream("list", nil, nil) {
 				if si.Err != nil {
@@ -118,9 +118,9 @@ func TestSessionEntity(t *testing.T) {
 		}
 
 		if fhHasFeature("rbac") {
-			denied := sdk.TestSDK(nil, map[string]any{
+			denied := sdk.TestSDK(nil, atPath(map[string]any{
 				"feature": map[string]any{"rbac": map[string]any{"active": true, "deny": true}},
-			})
+			}))
 			var denyerr error
 			for si := range denied.Session(nil).Stream("list", nil, nil) {
 				if si.Err != nil {
@@ -149,9 +149,15 @@ func TestSessionEntity(t *testing.T) {
 	t.Run("unexpected", func(t *testing.T) {
 		hook := &sessionFailHook{
 			BaseFeature: sdk.BaseFeature{Version: "0.0.1", Name: "failhook", Active: true}}
-		client := sdk.TestSDK(nil, map[string]any{"extend": []any{hook}})
+		client, err := extendedClient(map[string]any{
+			"feature": map[string]any{"test": map[string]any{"active": true}},
+			"extend":  []any{hook},
+		})
+		if nil != err {
+			t.Fatal(err)
+		}
 
-		_, err := client.Session(nil).List(nil, nil)
+		_, err = client.Session(nil).List(nil, nil)
 		if nil == err || !strings.Contains(err.Error(), "hook failed") {
 			t.Fatalf("expected the hook's failure, got %v", err)
 		}
@@ -174,9 +180,9 @@ func TestSessionEntity(t *testing.T) {
 		}
 		called := 0
 		onInvalid := func(map[string]any) { called++; panic("onInvalid failure") }
-		client := sdk.TestSDK(nil, map[string]any{
+		client := sdk.TestSDK(nil, atPath(map[string]any{
 			"feature": map[string]any{"validate": map[string]any{"active": true, "onInvalid": onInvalid}},
-		})
+		}))
 		_, err := client.Session(nil).Load(map[string]any{"id": 1}, nil)
 		if sdkerr, ok := err.(*core.DotwaveError); !ok || "validate_failed" != sdkerr.Code {
 			t.Fatalf("expected validate_failed, got %v", err)
@@ -287,7 +293,7 @@ func sessionBasicSetup(extra map[string]any) *entityTestSetup {
 	options := map[string]any{}
 	options["entity"] = entityData["existing"]
 
-	client := sdk.TestSDK(options, extra)
+	client := sdk.TestSDK(options, atPath(extra))
 
 	// Generate idmap via transform, matching TS pattern.
 	idmap, _ := vs.Transform(
@@ -336,7 +342,7 @@ func sessionBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = newClient(core.ToMapAny(mergedOpts))
+		client = newClient(atPath(core.ToMapAny(mergedOpts)))
 	}
 
 	live := env["DOTWAVE_TEST_LIVE"] == "TRUE"

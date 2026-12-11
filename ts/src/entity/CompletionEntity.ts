@@ -16,11 +16,12 @@ import type {
 
 import type {
   Completion,
+  CompletionMatch,
   CompletionCreateData,
 } from '../DotwaveTypes'
 
 
-class CompletionEntity extends DotwaveEntityBase<Completion> {
+class CompletionEntity extends DotwaveEntityBase<Completion, CompletionMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

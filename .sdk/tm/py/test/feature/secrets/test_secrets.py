@@ -39,7 +39,7 @@ from projectname_sdk.config import shared_config
 from projectname_sdk.features import _has_feature
 from projectname_sdk.feature.secrets_feature import DotwaveSecretsFeature
 
-from test.runner import keyed, UNKEYED
+from test.runner import at_home, at_path, extended_client, keyed, UNKEYED
 
 
 ENVPREFIX = "PROJECTENV_TEST_SECRETS_"
@@ -47,7 +47,7 @@ ENVPREFIX = "PROJECTENV_TEST_SECRETS_"
 
 # Read from the config, never from a probe: an SDK whose config declares no
 # auth places no credential, and these tests assert on the one it places.
-NOAUTH = "auth" not in shared_config().get("options", {})
+NOAUTH = "auth" not in at_home(shared_config().get("options") or {})
 placing = pytest.mark.skipif(
     NOAUTH, reason="this SDK's config declares no auth, so it places no credential")
 
@@ -59,8 +59,8 @@ def cred_header():
     auth.name, lower-cased as prepare_auth sends it. Read from a default
     client because a test's `auth: None` leaves no name to read."""
     default = {"base": "http://localhost:8080", "test": {"active": True}}
-    sdk = DotwaveSDK(keyed(default) or default)
-    name = (sdk.options_map().get("auth") or {}).get("name")
+    sdk = DotwaveSDK(at_path(keyed(default) or default))
+    name = (at_home(sdk.options_map()).get("auth") or {}).get("name")
     if isinstance(name, str) and "" != name:
         return name.lower()
     return "authorization"
@@ -74,8 +74,8 @@ def cred_form():
     Basic the token is the key half of the encoded pair, and a prefix is
     space-joined."""
     default = {"base": "http://localhost:8080", "test": {"active": True}}
-    sdk = DotwaveSDK(keyed(default) or default)
-    auth = sdk.options_map().get("auth") or {}
+    sdk = DotwaveSDK(at_path(keyed(default) or default))
+    auth = at_home(sdk.options_map()).get("auth") or {}
     prefix = auth.get("prefix")
     return (prefix if isinstance(prefix, str) else "", auth.get("basic") is True)
 
@@ -103,7 +103,7 @@ def secrets_sdk(sdkopts):
     if not _has_feature("secrets"):
         sdkopts = dict(sdkopts)
         sdkopts["extend"] = [DotwaveSecretsFeature()]
-    return DotwaveSDK(sdkopts)
+    return extended_client(sdkopts)
 
 
 # Two real listeners: the origin answers the exchange as `answer` says and
@@ -706,7 +706,8 @@ class TestSecretsReviewPins(unittest.TestCase):
                 }).direct({"path": "/thing"})
 
                 keyopts = {**sdkopts, "apikey": "ACCESS02"}
-                fetchdef = DotwaveSDK.test(None, keyed(keyopts) or keyopts).prepare({"path": "/"})
+                fetchdef = DotwaveSDK.test(None, at_path(keyed(keyopts) or keyopts)) \
+                    .prepare({"path": "/"})
 
                 api = stub.api()
                 self.assertEqual(2, len(api), "expected the request to be retried")

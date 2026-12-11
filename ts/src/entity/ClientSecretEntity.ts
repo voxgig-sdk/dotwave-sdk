@@ -16,11 +16,12 @@ import type {
 
 import type {
   ClientSecret,
+  ClientSecretMatch,
   ClientSecretCreateData,
 } from '../DotwaveTypes'
 
 
-class ClientSecretEntity extends DotwaveEntityBase<ClientSecret> {
+class ClientSecretEntity extends DotwaveEntityBase<ClientSecret, ClientSecretMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

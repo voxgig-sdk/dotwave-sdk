@@ -155,7 +155,7 @@ class NormalizedMeterEventEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of NormalizedMeterEvent fields).
+     * @param array $args Match filter (NormalizedMeterEvent fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -166,7 +166,7 @@ class NormalizedMeterEventEntity
     }
 
     /**
-     * @return array The current match filter (any subset of NormalizedMeterEvent fields).
+     * @return array The current match filter (NormalizedMeterEvent fields, and path parameters of its routes).
      */
     public function match_get()
     {

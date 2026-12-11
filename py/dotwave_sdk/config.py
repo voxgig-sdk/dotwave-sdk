@@ -485,6 +485,7 @@ def make_config():
         },
         "relations": {
           "ancestors": [],
+          "area": "$.main.kit.area.chat",
         },
       },
       "model": {
@@ -609,7 +610,14 @@ def make_config():
           },
         },
         "relations": {
-          "ancestors": [],
+          "ancestors": [
+            [
+              {
+                "entity": "$.main.kit.entity.usage",
+                "kind": "segment",
+              },
+            ],
+          ],
         },
       },
       "openapi": {
@@ -1064,7 +1072,15 @@ def make_config():
           },
         },
         "relations": {
-          "ancestors": [],
+          "ancestors": [
+            [
+              {
+                "entity": "$.main.kit.entity.project",
+                "kind": "field",
+                "via": "project_id",
+              },
+            ],
+          ],
         },
       },
       "usage": {

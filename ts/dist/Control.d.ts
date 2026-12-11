@@ -3,6 +3,7 @@ declare class Control {
     err?: any;
     explain?: any;
     accept?: string;
+    headers?: Record<string, string>;
     signal?: AbortSignal;
     transfer?: {
         slot: string;

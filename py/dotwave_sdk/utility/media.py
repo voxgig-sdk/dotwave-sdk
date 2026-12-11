@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from dotwave_sdk.utility.voxgig_struct import voxgig_struct as vs
 from dotwave_sdk.schema import OPTSPEC
+from dotwave_sdk.utility.option import OPTION, option
 
 if TYPE_CHECKING:
     from dotwave_sdk.core.context import DotwaveContext
@@ -155,13 +156,14 @@ def raw_body(ctx: DotwaveContext, sources: Any) -> Any:
                 close()
             return None, ctx.make_error(
                 "binary_too_large", "A stream given as the body is read into memory before it is "
-                "sent, and this one is longer than maxBuffer (" + str(limit) + " bytes): send it "
-                "as client.binary.stream(...), which the binary feature streams.")
+                "sent, and this one is longer than " + OPTION["limit.buffer"]["path"] + " (" +
+                str(limit) + " bytes): send it as client.binary.stream(...), which the binary "
+                "feature streams.")
 
 
 def _max_buffer(ctx: DotwaveContext) -> int:
-    for val in (vs.getprop(getattr(ctx, "options", None), "maxBuffer"),
-                vs.getprop(OPTSPEC, "maxBuffer")):
+    for val in (option(ctx, OPTION["limit.buffer"]),
+                vs.getpath(OPTSPEC, OPTION["limit.buffer"]["path"])):
         if isinstance(val, (int, float)) and not isinstance(val, bool) and 0 <= val:
             return int(val)
     return 16777216

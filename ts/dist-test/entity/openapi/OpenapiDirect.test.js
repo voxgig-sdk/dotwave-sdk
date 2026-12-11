@@ -8,17 +8,18 @@ const node_assert_1 = __importDefault(require("node:assert"));
 const live_runner_1 = require("../../live-runner");
 const __1 = require("../../..");
 const utility_1 = require("../../utility");
+const index_1 = require("../../utility/index");
 (0, utility_1.loadEnvLocal)(__dirname + '/../../../../.env.local');
 (0, node_test_1.describe)('OpenapiDirect', async () => {
     // Per-test live pacing. Delay is read from sdk-test-control.json's
     // `test.live.delayMs`; only sleeps when DOTWAVE_TEST_LIVE=TRUE.
     (0, node_test_1.afterEach)((0, utility_1.liveDelay)('DOTWAVE_TEST_LIVE'));
     (0, node_test_1.test)('direct-exists', async () => {
-        const sdk = new __1.DotwaveSDK({
+        const sdk = new __1.DotwaveSDK((0, index_1.atPath)({
             auth: null,
             base: 'http://localhost:8080',
             system: { fetch: async () => ({}) }
-        });
+        }));
         (0, node_assert_1.default)('function' === typeof sdk.direct);
         (0, node_assert_1.default)('function' === typeof sdk.prepare);
     });
@@ -76,9 +77,9 @@ function directSetup(mockres) {
         const transport = (0, live_runner_1.createLiveTransport)();
         // Merged so the generated fields win: sdk-test-control.json's
         // test.client.options adds to the live client, it does not redirect it.
-        const client = new __1.DotwaveSDK(Object.assign({}, (0, utility_1.liveClientOptions)(), { system: { fetch: transport.fetch },
+        const client = new __1.DotwaveSDK((0, index_1.atPath)(Object.assign({}, (0, utility_1.liveClientOptions)(), { system: { fetch: transport.fetch },
             apikey: env.DOTWAVE_APIKEY,
-        }));
+        })));
         let idmap = env['DOTWAVE_TEST_OPENAPI_ENTID'];
         if ('string' === typeof idmap && idmap.startsWith('{')) {
             idmap = JSON.parse(idmap);
@@ -95,11 +96,11 @@ function directSetup(mockres) {
             text: async () => body,
         };
     };
-    const client = new __1.DotwaveSDK({
+    const client = new __1.DotwaveSDK((0, index_1.atPath)({
         auth: null,
         base: 'http://localhost:8080',
         system: { fetch: mockFetch },
-    });
+    }));
     return { client, calls, live, idmap: {}, body };
 }
 // direct() returns the raw response body. List endpoints often wrap the

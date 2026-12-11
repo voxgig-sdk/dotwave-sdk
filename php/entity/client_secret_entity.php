@@ -142,7 +142,7 @@ class ClientSecretEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of ClientSecret fields).
+     * @param array $args Match filter (ClientSecret fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class ClientSecretEntity
     }
 
     /**
-     * @return array The current match filter (any subset of ClientSecret fields).
+     * @return array The current match filter (ClientSecret fields, and path parameters of its routes).
      */
     public function match_get()
     {

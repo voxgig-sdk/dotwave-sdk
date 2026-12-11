@@ -3,12 +3,13 @@ import { test, describe } from 'node:test'
 import { equal } from 'node:assert'
 
 import { DotwaveSDK } from '../..'
+import { atPath } from './index'
 
 
 describe('Custom', () => {
 
   test('basic', async () => {
-    const client = DotwaveSDK.test({}, {
+    const client = DotwaveSDK.test({}, atPath({
       apikey: 'APIKEY01',
 
       // NOTE: original utility.options must remain in place.
@@ -35,7 +36,7 @@ describe('Custom', () => {
         result: () => ({ util: 'RESULT' }),
         spec: () => ({ util: 'SPEC' }),
       }
-    })
+    }))
 
     const u: any = client.utility()
 

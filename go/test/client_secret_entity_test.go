@@ -99,7 +99,7 @@ func client_secretBasicSetup(extra map[string]any) *entityTestSetup {
 	options := map[string]any{}
 	options["entity"] = entityData["existing"]
 
-	client := sdk.TestSDK(options, extra)
+	client := sdk.TestSDK(options, atPath(extra))
 
 	// Generate idmap via transform, matching TS pattern.
 	idmap, _ := vs.Transform(
@@ -148,7 +148,7 @@ func client_secretBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = newClient(core.ToMapAny(mergedOpts))
+		client = newClient(atPath(core.ToMapAny(mergedOpts)))
 	}
 
 	live := env["DOTWAVE_TEST_LIVE"] == "TRUE"

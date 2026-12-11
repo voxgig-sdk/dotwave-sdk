@@ -25,6 +25,7 @@ import {
   makeValid,
   maybeSkipControl,
 } from '../../utility'
+import { atPath, extendedClient } from '../../utility/index'
 
 
 loadEnvLocal(__dirname + '/../../../../.env.local')
@@ -48,7 +49,7 @@ describe('ProjectEntity', async () => {
       t.skip('feature not present in this SDK: validate')
       return
     }
-    const client = DotwaveSDK.test(undefined, { feature: { validate: { active: true } } })
+    const client = DotwaveSDK.test(undefined, atPath({ feature: { validate: { active: true } } }))
     await assert.rejects(client.Project().load({"account_id":1} as any),
       (err: any) => 'validate_failed' === err.code)
   })
@@ -113,7 +114,7 @@ function basicSetup(extra?: any) {
 
   options.entity = entityData.existing
 
-  let client = DotwaveSDK.test(options, extra)
+  let client = DotwaveSDK.test(options, atPath(extra))
   const struct = client.utility().struct
   const merge = struct.merge
   const transform = struct.transform
@@ -145,7 +146,7 @@ function basicSetup(extra?: any) {
     if (!idmap || Array.isArray(idmap) || typeof idmap !== 'object') {
       throw new Error('Live ENTID must be a JSON object')
     }
-    client = new DotwaveSDK(merge([
+    client = new DotwaveSDK(atPath(merge([
       // FIRST, so the generated fields below win: sdk-test-control.json's
       // test.client.options adds to the live client, it does not redirect it.
       liveClientOptions(),
@@ -159,7 +160,7 @@ function basicSetup(extra?: any) {
       // while there was nothing in that object; not harmless now.
       extra || {},
       { system: { fetch: transport.fetch } }
-    ]))
+    ])))
   }
 
   const setup = {

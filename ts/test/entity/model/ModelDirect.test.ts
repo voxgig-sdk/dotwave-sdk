@@ -18,6 +18,7 @@ import {
   liveEmpty,
   describeLive,
 } from '../../utility'
+import { atPath } from '../../utility/index'
 
 
 loadEnvLocal(__dirname + '/../../../../.env.local')
@@ -30,11 +31,11 @@ describe('ModelDirect', async () => {
   afterEach(liveDelay('DOTWAVE_TEST_LIVE'))
 
   test('direct-exists', async () => {
-    const sdk = new DotwaveSDK({
+    const sdk = new DotwaveSDK(atPath({
       auth: null,
       base: 'http://localhost:8080',
       system: { fetch: async () => ({}) }
-    })
+    }))
     assert('function' === typeof sdk.direct)
     assert('function' === typeof sdk.prepare)
   })
@@ -102,10 +103,10 @@ function directSetup(mockres?: any) {
     const transport = createLiveTransport()
     // Merged so the generated fields win: sdk-test-control.json's
     // test.client.options adds to the live client, it does not redirect it.
-    const client = new DotwaveSDK(
+    const client = new DotwaveSDK(atPath(
       Object.assign({}, liveClientOptions(), { system: { fetch: transport.fetch },
       apikey: env.DOTWAVE_APIKEY,
-      }))
+      })))
 
     let idmap: any = env['DOTWAVE_TEST_MODEL_ENTID']
     if ('string' === typeof idmap && idmap.startsWith('{')) {
@@ -126,11 +127,11 @@ function directSetup(mockres?: any) {
     }
   }
 
-  const client = new DotwaveSDK({
+  const client = new DotwaveSDK(atPath({
     auth: null,
     base: 'http://localhost:8080',
     system: { fetch: mockFetch },
-  })
+  }))
 
   return { client, calls, live, idmap: {} as any, body }
 }

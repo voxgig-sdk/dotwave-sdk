@@ -72,7 +72,7 @@ const __1 = require("../..");
     function credential(name) {
         const ctx = {
             utility,
-            client: { options: () => ({ apikey: 'PROBE', auth: { prefix: '', name } }) },
+            client: { options: () => (0, index_1.atPath)({ apikey: 'PROBE', auth: { prefix: '', name } }) },
             spec: { headers: {}, query: {} },
             error: (code, msg) => Object.assign(new Error(msg), { code }),
         };
@@ -115,15 +115,15 @@ const __1 = require("../..");
     // Read from the config, never from a probe: a probe that finds no
     // credential is the regression this section exists to catch.
     (0, node_test_1.test)('auth-basic', async (t) => {
-        if (null == __1.config.options?.auth) {
+        if (null == (0, index_1.atHome)(__1.config.options)?.auth) {
             return t.skip("this SDK's config declares no auth, so it places no credential");
         }
         const sdkopts = (0, index_1.keyed)(spec.prepareAuth?.DEF?.setup?.a || {});
         if (null == sdkopts) {
             return t.skip(index_1.UNKEYED);
         }
-        const authClient = index_1.SDK.test({}, sdkopts);
-        const cred = credential(authClient.options().auth?.name);
+        const authClient = index_1.SDK.test({}, (0, index_1.atPath)(sdkopts));
+        const cred = credential((0, index_1.atHome)(authClient.options()).auth?.name);
         (0, node_assert_1.ok)(null != cred, 'prepareAuth placed no credential in headers or query');
         const section = spec.prepareAuth;
         const original = section.basic;
@@ -173,15 +173,17 @@ const __1 = require("../..");
     });
     (0, node_test_1.test)('options-basic', async () => {
         await runsection('makeOptions', (vin) => {
-            const ctx = utility.makeContext({ options: vin.options, config: vin.config });
+            const cfg = null == vin.config?.options ? vin.config :
+                { ...vin.config, options: (0, index_1.atPath)(vin.config.options) };
+            const ctx = utility.makeContext({ options: (0, index_1.atPath)(vin.options), config: cfg });
             ctx.client = client;
             ctx.utility = utility;
-            return utility.makeOptions(ctx);
+            return (0, index_1.atHome)(utility.makeOptions(ctx));
         });
     });
     (0, node_test_1.test)('spec-basic', async () => {
         const sdkopts = spec.makeSpec?.DEF?.setup?.a || {};
-        const specClient = index_1.SDK.test({}, sdkopts);
+        const specClient = index_1.SDK.test({}, (0, index_1.atPath)(sdkopts));
         await runsection('makeSpec', (ctx) => {
             ctx.client = specClient;
             ctx.options = specClient.options();
@@ -276,6 +278,7 @@ const __1 = require("../..");
     }
     (0, node_test_1.test)('resbody-raw', async (t) => {
         await runcodec(t, 'resultBody', 'raw', 'raw', async (ctx) => {
+            ctx.options = (0, index_1.atPath)(ctx.options);
             ctx.response.body = sourced(ctx.response.body);
             await utility.resultBody(ctx);
             const transfer = ctx.ctrl?.transfer;
@@ -301,11 +304,11 @@ const __1 = require("../..");
     // An accepted delete answers 202 with an empty body, which is no body.
     (0, node_test_1.test)('resbody-empty', async () => {
         const read = async (res) => {
-            const reqClient = new index_1.SDK({
+            const reqClient = new index_1.SDK((0, index_1.atPath)({
                 auth: null,
                 base: 'http://localhost:8080',
                 system: { fetch: async () => res },
-            });
+            }));
             const reqUtility = reqClient.utility();
             const ctx = reqUtility.makeContext({
                 opname: 'remove',
@@ -329,11 +332,11 @@ const __1 = require("../..");
             json: async () => ({ id: 'res01' }),
             body: 'present',
         });
-        const reqClient = new index_1.SDK({
+        const reqClient = new index_1.SDK((0, index_1.atPath)({
             auth: null,
             base: 'http://localhost:8080',
             system: { fetch: mockFetch }
-        });
+        }));
         const reqUtility = reqClient.utility();
         await runsection('makeRequest', async (ctx) => {
             ctx.client = reqClient;
@@ -373,7 +376,10 @@ const __1 = require("../..");
         });
     });
     (0, node_test_1.test)('makePoint-basic', async () => {
-        await runsection('makePoint', utility.makePoint);
+        await runsection('makePoint', (ctx) => {
+            ctx.options = (0, index_1.atPath)(ctx.options);
+            return utility.makePoint(ctx);
+        });
     });
     (0, node_test_1.test)('makeFetchDef', () => {
         const ctx = makeFullCtx();
@@ -464,7 +470,7 @@ const __1 = require("../..");
     });
     (0, node_test_1.test)('fetcher-live', async () => {
         const calls = [];
-        const liveClient = new index_1.SDK({
+        const liveClient = new index_1.SDK((0, index_1.atPath)({
             auth: null,
             base: 'http://localhost:8080',
             system: {
@@ -473,7 +479,7 @@ const __1 = require("../..");
                     return { status: 200, statusText: 'OK' };
                 }
             }
-        });
+        }));
         const liveUtility = liveClient.utility();
         const ctx = liveUtility.makeContext({ opname: 'load' }, liveClient._rootctx);
         ctx.client = liveClient;
@@ -484,11 +490,11 @@ const __1 = require("../..");
         (0, node_assert_1.equal)(calls[0].url, 'http://example.com/test');
     });
     (0, node_test_1.test)('fetcher-blocked-test-mode', async () => {
-        const blockedClient = new index_1.SDK({
+        const blockedClient = new index_1.SDK((0, index_1.atPath)({
             auth: null,
             base: 'http://localhost:8080',
             system: { fetch: async () => ({}) }
-        });
+        }));
         blockedClient._mode = 'test';
         const blockedUtility = blockedClient.utility();
         const ctx = blockedUtility.makeContext({ opname: 'load' }, blockedClient._rootctx);
@@ -500,7 +506,7 @@ const __1 = require("../..");
     });
     // Nothing listens on port 9: a request the guard let through fails there.
     (0, node_test_1.test)('fetcher-getonly-guard', async () => {
-        const liveClient = new index_1.SDK({ base: 'http://127.0.0.1:9', auth: null });
+        const liveClient = new index_1.SDK((0, index_1.atPath)({ base: 'http://127.0.0.1:9', auth: null }));
         const liveUtility = liveClient.utility();
         const ctx = liveUtility.makeContext({ opname: 'create' }, liveClient._rootctx);
         ctx.client = liveClient;
@@ -540,7 +546,7 @@ const __1 = require("../..");
         await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
         const base = 'http://127.0.0.1:' + server.address().port;
         try {
-            const liveClient = new index_1.SDK({ base, auth: null });
+            const liveClient = new index_1.SDK((0, index_1.atPath)({ base, auth: null }));
             const liveUtility = liveClient.utility();
             const ctx = liveUtility.makeContext({ opname: 'load' }, liveClient._rootctx);
             ctx.client = liveClient;

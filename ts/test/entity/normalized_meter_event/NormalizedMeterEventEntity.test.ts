@@ -25,6 +25,7 @@ import {
   makeValid,
   maybeSkipControl,
 } from '../../utility'
+import { atPath, extendedClient } from '../../utility/index'
 
 
 loadEnvLocal(__dirname + '/../../../../.env.local')
@@ -55,7 +56,7 @@ describe('NormalizedMeterEventEntity', async () => {
     
     const setup = basicSetup()
     if (setup.live) {
-      return runLiveEntity(setup, {"active":true,"alias":{"field":{}},"fields":{},"name":"normalized_meter_event","op":{"load":{"input":"data","name":"load","points":[{"a":true,"co":{"id":"GET /v1/usage/normalized-meter-events","source":"openapi3","version":2},"cr":"required","g":{"header":[{"a":true,"explode":false,"k":"header","n":"x_api_key","or":"x-api-key","r":false,"style":"simple","t":"`$ANY`","index$":0}],"query":[{"a":true,"explode":true,"k":"query","n":"from","or":"from","r":false,"style":"form","t":"`$ANY`","index$":0},{"a":true,"explode":true,"k":"query","n":"to","or":"to","r":false,"style":"form","t":"`$ANY`","index$":1}]},"k":"http","m":"GET","o":"/v1/usage/normalized-meter-events","q":{},"r":{},"rs":{"binary":true,"kind":"raw","media":"application/x-ndjson"},"s":[{"lit":"v1"},{"lit":"usage"},{"lit":"normalized-meter-events"}],"t":{"req":"`reqdata`","res":"`body`"},"index$":0}],"key$":"load"}},"relations":{"ancestors":[]},"key$":"normalized_meter_event","fact":{"desc":{"cell":"The project's metered usage events as newline-delimited JSON, read as bytes.","code":"`The project's metered usage events as newline-delimited JSON, read as bytes.`","codecell":"`The project's metered usage events as newline-delimited JSON, read as bytes.`","flat":"The project's metered usage events as newline-delimited JSON, read as bytes.","inline":"The project's metered usage events as newline-delimited JSON, read as bytes.","label":"The project's metered usage events as newline-delimited JSON, read as bytes.","link":"The%20project's%20metered%20usage%20events%20as%20newline-delimited%20JSON,%20read%20as%20bytes.","raw":"The project's metered usage events as newline-delimited JSON, read as bytes.","text":"The project's metered usage events as newline-delimited JSON, read as bytes.","vendor":false}},"name__orig":"normalized_meter_event","Name":"NormalizedMeterEvent","name_":"normalized_meter_event","name-":"normalized-meter-event","NAME":"NORMALIZED_METER_EVENT","index$":3}, {"active":true,"entity":"normalized_meter_event","key$":"BasicNormalizedMeterEventFlow","kind":"basic","name":"BasicNormalizedMeterEventFlow","param":{},"step":[{"a":false,"d":{},"i":{"ref":"normalized_meter_event_ref01","srcdatavar":"normalized_meter_event_ref01_data","suffix":"_dt0"},"m":{},"o":"load","s":[],"v":[{"apply":"TextFieldMark","def":{"mark":"Mark01-normalized_meter_event_ref01"}}]}]}, 'NormalizedMeterEvent', {"GET /v1/usage/normalized-meter-events":{"protocol":"http","parameters":[{"in":"query","name":"from","required":false,"schema":{"anyOf":[{"type":"integer"},{"type":"null"}],"title":"From"},"index$":0},{"in":"query","name":"to","required":false,"schema":{"anyOf":[{"type":"integer"},{"type":"null"}],"title":"To"},"index$":1},{"description":"The same API key, in place of the Authorization header.","in":"header","name":"x-api-key","required":false,"schema":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"The same API key, in place of the Authorization header.","title":"X-Api-Key"},"index$":2}]}}, { strict: LIVE_STRICT, t })
+      return runLiveEntity(setup, {"active":true,"alias":{"field":{}},"fields":{},"name":"normalized_meter_event","op":{"load":{"input":"data","name":"load","points":[{"a":true,"co":{"id":"GET /v1/usage/normalized-meter-events","source":"openapi3","version":2},"cr":"required","g":{"header":[{"a":true,"explode":false,"k":"header","n":"x_api_key","or":"x-api-key","r":false,"style":"simple","t":"`$ANY`","index$":0}],"query":[{"a":true,"explode":true,"k":"query","n":"from","or":"from","r":false,"style":"form","t":"`$ANY`","index$":0},{"a":true,"explode":true,"k":"query","n":"to","or":"to","r":false,"style":"form","t":"`$ANY`","index$":1}]},"k":"http","m":"GET","o":"/v1/usage/normalized-meter-events","q":{},"r":{},"rs":{"binary":true,"kind":"raw","media":"application/x-ndjson"},"s":[{"lit":"v1"},{"lit":"usage"},{"lit":"normalized-meter-events"}],"t":{"req":"`reqdata`","res":"`body`"},"index$":0}],"key$":"load"}},"relations":{"ancestors":[[{"entity":"$.main.kit.entity.usage","kind":"segment"}]]},"key$":"normalized_meter_event","fact":{"desc":{"cell":"The project's metered usage events as newline-delimited JSON, read as bytes.","code":"`The project's metered usage events as newline-delimited JSON, read as bytes.`","codecell":"`The project's metered usage events as newline-delimited JSON, read as bytes.`","flat":"The project's metered usage events as newline-delimited JSON, read as bytes.","inline":"The project's metered usage events as newline-delimited JSON, read as bytes.","label":"The project's metered usage events as newline-delimited JSON, read as bytes.","link":"The%20project's%20metered%20usage%20events%20as%20newline-delimited%20JSON,%20read%20as%20bytes.","raw":"The project's metered usage events as newline-delimited JSON, read as bytes.","text":"The project's metered usage events as newline-delimited JSON, read as bytes.","vendor":false}},"name__orig":"normalized_meter_event","Name":"NormalizedMeterEvent","name_":"normalized_meter_event","name-":"normalized-meter-event","NAME":"NORMALIZED_METER_EVENT","index$":3}, {"active":true,"entity":"normalized_meter_event","key$":"BasicNormalizedMeterEventFlow","kind":"basic","name":"BasicNormalizedMeterEventFlow","param":{},"step":[{"a":false,"d":{},"i":{"ref":"normalized_meter_event_ref01","srcdatavar":"normalized_meter_event_ref01_data","suffix":"_dt0"},"m":{},"o":"load","s":[],"v":[{"apply":"TextFieldMark","def":{"mark":"Mark01-normalized_meter_event_ref01"}}]}]}, 'NormalizedMeterEvent', {"GET /v1/usage/normalized-meter-events":{"protocol":"http","parameters":[{"in":"query","name":"from","required":false,"schema":{"anyOf":[{"type":"integer"},{"type":"null"}],"title":"From"},"index$":0},{"in":"query","name":"to","required":false,"schema":{"anyOf":[{"type":"integer"},{"type":"null"}],"title":"To"},"index$":1},{"description":"The same API key, in place of the Authorization header.","in":"header","name":"x-api-key","required":false,"schema":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"The same API key, in place of the Authorization header.","title":"X-Api-Key"},"index$":2}]}}, { strict: LIVE_STRICT, t })
     }
     const client = setup.client
     const struct = setup.struct
@@ -136,7 +137,7 @@ function basicSetup(extra?: any) {
 
   options.entity = entityData.existing
 
-  let client = DotwaveSDK.test(options, extra)
+  let client = DotwaveSDK.test(options, atPath(extra))
   const struct = client.utility().struct
   const merge = struct.merge
   const transform = struct.transform
@@ -168,7 +169,7 @@ function basicSetup(extra?: any) {
     if (!idmap || Array.isArray(idmap) || typeof idmap !== 'object') {
       throw new Error('Live ENTID must be a JSON object')
     }
-    client = new DotwaveSDK(merge([
+    client = new DotwaveSDK(atPath(merge([
       // FIRST, so the generated fields below win: sdk-test-control.json's
       // test.client.options adds to the live client, it does not redirect it.
       liveClientOptions(),
@@ -182,7 +183,7 @@ function basicSetup(extra?: any) {
       // while there was nothing in that object; not harmless now.
       extra || {},
       { system: { fetch: transport.fetch } }
-    ]))
+    ])))
   }
 
   const setup = {

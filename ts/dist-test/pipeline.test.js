@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_test_1 = require("node:test");
 const node_assert_1 = require("node:assert");
 const __1 = require("..");
+const OptionUtility_1 = require("../dist/utility/OptionUtility");
+const index_1 = require("./utility/index");
 const struct = __1.stdutil.struct;
 function err(code, msg) {
     const e = new Error(msg);
@@ -34,6 +36,7 @@ function base(over) {
         out: {},
         op: { name: 'load', entity: 'x' },
         ...over,
+        ...(undefined === over?.options ? {} : { options: (0, index_1.atPath)(over.options) }),
     };
 }
 // A utility view whose fetcher is overridden (for makeRequest tests).
@@ -96,7 +99,7 @@ function utilWith(fetcher) {
 });
 (0, node_test_1.describe)('pipeline:direct', () => {
     (0, node_test_1.test)('direct and graphql answer a method allow.method refuses with a result map', async () => {
-        const sdk = __1.DotwaveSDK.test({}, { allow: { method: 'GET' } });
+        const sdk = __1.DotwaveSDK.test({}, (0, index_1.atPath)({ allow: { method: 'GET' } }));
         const direct = await sdk.direct({ path: '/a', method: 'POST' });
         (0, node_assert_1.strictEqual)(direct.ok, false);
         (0, node_assert_1.strictEqual)(direct.err.code, 'spec_method_allow');
@@ -306,22 +309,23 @@ function utilWith(fetcher) {
     function resolve(feature) {
         const config = { options: {}, feature: { cache: {}, metrics: {}, retry: {}, test: {} } };
         const ctx = { utility: __1.stdutil, options: { feature }, config };
-        return __1.stdutil.makeOptions(ctx);
+        const o = __1.stdutil.makeOptions(ctx);
+        return { o, order: (0, OptionUtility_1.option)(ctx, OptionUtility_1.DERIVED.featureorder).join(',') };
     }
     (0, node_test_1.test)('map form is ordered test-first (test is the base transport)', () => {
-        const o = resolve({ metrics: { active: true }, test: { active: true } });
-        (0, node_assert_1.strictEqual)(o.__derived__.featureorder.join(','), 'test,metrics');
+        const { order } = resolve({ metrics: { active: true }, test: { active: true } });
+        (0, node_assert_1.strictEqual)(order, 'test,metrics');
     });
     (0, node_test_1.test)('array form preserves the explicit developer-specified order', () => {
-        const o = resolve([{ name: 'metrics', active: true }, { name: 'test', active: true }]);
-        (0, node_assert_1.strictEqual)(o.__derived__.featureorder.join(','), 'metrics,test');
+        const { o, order } = resolve([{ name: 'metrics', active: true }, { name: 'test', active: true }]);
+        (0, node_assert_1.strictEqual)(order, 'metrics,test');
         // the array is normalized to a map for merge/init, opts preserved
         (0, node_assert_1.strictEqual)(o.feature.metrics.active, true);
         (0, node_assert_1.strictEqual)(o.feature.test.active, true);
     });
     (0, node_test_1.test)('map form with no test orders names deterministically', () => {
-        const o = resolve({ retry: { active: true }, cache: { active: true } });
-        (0, node_assert_1.strictEqual)(o.__derived__.featureorder.join(','), 'cache,retry');
+        const { order } = resolve({ retry: { active: true }, cache: { active: true } });
+        (0, node_assert_1.strictEqual)(order, 'cache,retry');
     });
 });
 (0, node_test_1.describe)('pipeline:makeOptions', () => {
@@ -351,7 +355,7 @@ function utilWith(fetcher) {
 const COOKIE_PAIR = /^[^=;]+=K$/;
 (0, node_test_1.describe)('pipeline:prepareAuth', () => {
     function authCtx(options, spec) {
-        return base({ client: { options: () => options }, spec });
+        return base({ client: { options: () => (0, index_1.atPath)(options) }, spec });
     }
     function bags() {
         return { headers: {}, query: {} };

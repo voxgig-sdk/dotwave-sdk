@@ -16,11 +16,12 @@ import type {
 
 import type {
   Openapi,
+  OpenapiMatch,
   OpenapiLoadMatch,
 } from '../DotwaveTypes'
 
 
-class OpenapiEntity extends DotwaveEntityBase<Openapi> {
+class OpenapiEntity extends DotwaveEntityBase<Openapi, OpenapiMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

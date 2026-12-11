@@ -1,8 +1,8 @@
 import { DotwaveEntityBase } from '../DotwaveEntityBase';
 import type { DotwaveSDK } from '../DotwaveSDK';
 import type { Control } from '../types';
-import type { Session, SessionLoadMatch, SessionListMatch, SessionRemoveMatch } from '../DotwaveTypes';
-declare class SessionEntity extends DotwaveEntityBase<Session> {
+import type { Session, SessionMatch, SessionLoadMatch, SessionListMatch, SessionRemoveMatch } from '../DotwaveTypes';
+declare class SessionEntity extends DotwaveEntityBase<Session, SessionMatch> {
     constructor(client: DotwaveSDK, entopts: any);
     make(this: SessionEntity): SessionEntity;
     load(this: any, reqmatch?: SessionLoadMatch, ctrl?: Control): Promise<SessionEntity>;

@@ -4,14 +4,29 @@ exports.prepareHeaders = prepareHeaders;
 exports.cookieKeep = cookieKeep;
 const ParamUtility_1 = require("./ParamUtility");
 const MediaUtility_1 = require("./MediaUtility");
+const OptionUtility_1 = require("./OptionUtility");
+const CleanUtility_1 = require("./CleanUtility");
 function prepareHeaders(ctx) {
     const struct = ctx.utility.struct;
     const clone = struct.clone;
-    const getprop = struct.getprop;
     const stringify = struct.stringify;
-    const client = ctx.client;
-    const options = client.options();
-    let out = (0, MediaUtility_1.mediaHeaders)(ctx.point, clone(getprop(options, 'headers', {})));
+    // A call's own headers replace the client's of the same name, whatever its case.
+    const own = clone((0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.headers) || {});
+    const call = ctx.ctrl?.headers;
+    if (null != call && 'object' === typeof call) {
+        (0, CleanUtility_1.cleanAddSensitive)(ctx, { headers: call });
+        for (const name of Object.keys(call)) {
+            const lower = name.toLowerCase();
+            for (const key of Object.keys(own)) {
+                if (lower === key.toLowerCase())
+                    delete own[key];
+            }
+            if (null != call[name]) {
+                own[name] = call[name];
+            }
+        }
+    }
+    let out = (0, MediaUtility_1.mediaHeaders)(ctx.point, own);
     // A header argument replaces a default of the same name, whatever its case.
     for (const arg of (0, ParamUtility_1.callArgs)(ctx, 'header')) {
         if (null != arg.val) {

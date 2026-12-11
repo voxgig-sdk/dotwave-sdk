@@ -78,9 +78,9 @@ func TestModelEntity(t *testing.T) {
 			_, hasStreaming = fm["streaming"]
 		}
 		if hasStreaming {
-			streamSdk := sdk.TestSDK(seed, map[string]any{
+			streamSdk := sdk.TestSDK(seed, atPath(map[string]any{
 				"feature": map[string]any{"streaming": map[string]any{"active": true}},
-			})
+			}))
 			var got []any
 			for si := range streamSdk.Model(nil).Stream("list", nil, nil) {
 				if si.Err != nil {
@@ -118,9 +118,9 @@ func TestModelEntity(t *testing.T) {
 		}
 
 		if fhHasFeature("rbac") {
-			denied := sdk.TestSDK(nil, map[string]any{
+			denied := sdk.TestSDK(nil, atPath(map[string]any{
 				"feature": map[string]any{"rbac": map[string]any{"active": true, "deny": true}},
-			})
+			}))
 			var denyerr error
 			for si := range denied.Model(nil).Stream("list", nil, nil) {
 				if si.Err != nil {
@@ -149,9 +149,15 @@ func TestModelEntity(t *testing.T) {
 	t.Run("unexpected", func(t *testing.T) {
 		hook := &modelFailHook{
 			BaseFeature: sdk.BaseFeature{Version: "0.0.1", Name: "failhook", Active: true}}
-		client := sdk.TestSDK(nil, map[string]any{"extend": []any{hook}})
+		client, err := extendedClient(map[string]any{
+			"feature": map[string]any{"test": map[string]any{"active": true}},
+			"extend":  []any{hook},
+		})
+		if nil != err {
+			t.Fatal(err)
+		}
 
-		_, err := client.Model(nil).List(nil, nil)
+		_, err = client.Model(nil).List(nil, nil)
 		if nil == err || !strings.Contains(err.Error(), "hook failed") {
 			t.Fatalf("expected the hook's failure, got %v", err)
 		}
@@ -239,7 +245,7 @@ func modelBasicSetup(extra map[string]any) *entityTestSetup {
 	options := map[string]any{}
 	options["entity"] = entityData["existing"]
 
-	client := sdk.TestSDK(options, extra)
+	client := sdk.TestSDK(options, atPath(extra))
 
 	// Generate idmap via transform, matching TS pattern.
 	idmap, _ := vs.Transform(
@@ -288,7 +294,7 @@ func modelBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = newClient(core.ToMapAny(mergedOpts))
+		client = newClient(atPath(core.ToMapAny(mergedOpts)))
 	}
 
 	live := env["DOTWAVE_TEST_LIVE"] == "TRUE"

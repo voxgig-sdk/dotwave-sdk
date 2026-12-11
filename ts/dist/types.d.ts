@@ -14,6 +14,19 @@ interface ParamDef {
     reqd: boolean;
     example?: unknown;
 }
+interface OptionEntry {
+    slot: number;
+    path: string;
+    home?: string;
+    was: string[];
+    active: boolean;
+    required: boolean;
+    secret: boolean;
+    retired?: string;
+    default?: any;
+    feature?: string;
+    key?: string;
+}
 type FeatureOptions = Record<string, any> | {
     active: boolean;
 };
@@ -37,4 +50,4 @@ interface Feature {
     SetMatch: (ctx: Context) => void | Promise<any>;
 }
 export { Point, Context, Control, Operation, Response, Result, Spec, DotwaveEntityBase, };
-export type { Feature, FeatureOptions, ParamDef, };
+export type { Feature, FeatureOptions, OptionEntry, ParamDef, };

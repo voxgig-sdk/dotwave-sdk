@@ -37,9 +37,9 @@ func TestCompletionEntity(t *testing.T) {
 		}
 		called := 0
 		onInvalid := func(map[string]any) { called++; panic("onInvalid failure") }
-		client := sdk.TestSDK(nil, map[string]any{
+		client := sdk.TestSDK(nil, atPath(map[string]any{
 			"feature": map[string]any{"validate": map[string]any{"active": true, "onInvalid": onInvalid}},
-		})
+		}))
 		_, err := client.Completion(nil).Create(map[string]any{"max_tokens": "x", "messages": "x", "model": "x", "stream": true}, nil)
 		if sdkerr, ok := err.(*core.DotwaveError); !ok || "validate_failed" != sdkerr.Code {
 			t.Fatalf("expected validate_failed, got %v", err)
@@ -117,7 +117,7 @@ func completionBasicSetup(extra map[string]any) *entityTestSetup {
 	options := map[string]any{}
 	options["entity"] = entityData["existing"]
 
-	client := sdk.TestSDK(options, extra)
+	client := sdk.TestSDK(options, atPath(extra))
 
 	// Generate idmap via transform, matching TS pattern.
 	idmap, _ := vs.Transform(
@@ -166,7 +166,7 @@ func completionBasicSetup(extra map[string]any) *entityTestSetup {
 			},
 			extraOpts,
 		})
-		client = newClient(core.ToMapAny(mergedOpts))
+		client = newClient(atPath(core.ToMapAny(mergedOpts)))
 	}
 
 	live := env["DOTWAVE_TEST_LIVE"] == "TRUE"

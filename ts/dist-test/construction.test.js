@@ -6,17 +6,20 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_test_1 = require("node:test");
 const node_assert_1 = require("node:assert");
 const __1 = require("..");
+const index_1 = require("./utility/index");
 // A base of its own, so the client takes the first scheme, not a server's.
 const BASE = 'https://keyless.example.test';
+// The config's options where the generator sets them.
+const CONFIGURED = (0, index_1.atHome)(__1.config.options) ?? {};
 (0, node_test_1.test)('construction: keyless', async (t) => {
     const cfg = __1.config;
     const scheme = (cfg.schemes ?? [])[0];
     const credential = scheme?.credential ?? cfg.credential ?? [];
-    const auth = scheme?.auth ?? cfg.options?.auth ?? {};
+    const auth = scheme?.auth ?? CONFIGURED.auth ?? {};
     if ('hmac' === scheme?.kind) {
         return t.skip('keyless: skipped, the first scheme signs, which the hmac feature does');
     }
-    if (['apikey', 'secret'].some((name) => 'string' === typeof cfg.options?.[name] && '' !== cfg.options[name])) {
+    if (['apikey', 'secret'].some((name) => 'string' === typeof CONFIGURED[name] && '' !== CONFIGURED[name])) {
         return t.skip("keyless: skipped, this SDK's config sets a credential");
     }
     const sent = [];
@@ -30,19 +33,19 @@ const BASE = 'https://keyless.example.test';
     };
     const options = { base: BASE, system: { fetch } };
     if (0 < credential.length) {
-        (0, node_assert_1.throws)(() => new __1.DotwaveSDK(options), (err) => {
+        (0, node_assert_1.throws)(() => new __1.DotwaveSDK((0, index_1.atPath)(options)), (err) => {
             (0, node_assert_1.strictEqual)(err.code, 'auth_required', err.message);
             for (const name of credential) {
                 (0, node_assert_1.ok)(err.message.includes(name), name + ': ' + err.message);
             }
-            (0, node_assert_1.ok)(err.message.includes('auth: null'), err.message);
+            (0, node_assert_1.ok)(err.message.includes((0, index_1.pathOf)('auth') + ': null'), err.message);
             return true;
         });
         (0, node_assert_1.strictEqual)(sent.length, 0);
         console.log('keyless: refused without ' + credential.join(', '));
         return;
     }
-    const res = await new __1.DotwaveSDK(options).direct({ path: '/keyless', method: 'GET' });
+    const res = await new __1.DotwaveSDK((0, index_1.atPath)(options)).direct({ path: '/keyless', method: 'GET' });
     (0, node_assert_1.ok)(res.ok, 'the request failed: ' + res.err?.message);
     (0, node_assert_1.strictEqual)(sent.length, 1, 'one request');
     const seen = JSON.stringify(sent[0]);
@@ -69,7 +72,7 @@ const BASE = 'https://keyless.example.test';
     if ('hmac' === scheme?.kind) {
         return t.skip('keyless: skipped, the first scheme signs, which the hmac feature does');
     }
-    if (['apikey', 'secret'].some((name) => 'string' === typeof cfg.options?.[name] && '' !== cfg.options[name])) {
+    if (['apikey', 'secret'].some((name) => 'string' === typeof CONFIGURED[name] && '' !== CONFIGURED[name])) {
         return t.skip("keyless: skipped, this SDK's config sets a credential");
     }
     // What the transport was given last, by lower-cased name.
@@ -83,7 +86,7 @@ const BASE = 'https://keyless.example.test';
     };
     const point = { parts: [], args: { params: [] }, params: [], alias: {}, transform: {} };
     const answer = async (options) => {
-        const client = new __1.DotwaveSDK({ base: BASE, system: { fetch }, ...options });
+        const client = new __1.DotwaveSDK((0, index_1.atPath)({ base: BASE, system: { fetch }, ...options }));
         const utility = client.utility();
         const ctx = utility.makeContext({ opname: 'list', point }, client._rootctx);
         for (const step of [utility.makeSpec, utility.makeRequest, utility.makeResponse]) {
@@ -103,7 +106,7 @@ const BASE = 'https://keyless.example.test';
         console.log('keyless: 401 names ' + (0 === needs.length ? 'no option' : named));
         if (1 < needs.length) {
             const set = needs.slice(1);
-            (0, node_assert_1.strictEqual)(await answer(Object.fromEntries(set.map((name) => [name, 'k1']))), bare + unset(needs.slice(0, 1)));
+            (0, node_assert_1.strictEqual)(await answer(Object.fromEntries(set.map((name) => [(0, index_1.homeOf)(name), 'k1']))), bare + unset(needs.slice(0, 1)));
             console.log('keyless: 401 with ' + set.join(' and ') + ' set names ' + needs[0]);
         }
     }
@@ -111,7 +114,8 @@ const BASE = 'https://keyless.example.test';
         (0, node_assert_1.strictEqual)(await answer({ auth: null }), bare + ': auth is switched off for this client');
         console.log('keyless: 401 with auth off says so');
     }
-    const keyed = await answer(Object.fromEntries((0 < needs.length ? needs : ['apikey']).map((name) => [name, 'k1'])));
+    const keyed = await answer(Object.fromEntries((0 < needs.length ? needs : ['apikey'])
+        .map((name) => [(0, index_1.homeOf)(name), 'k1'])));
     (0, node_assert_1.strictEqual)(keyed, bare);
     console.log('keyless: 401 with a credential reads ' + keyed);
     if (0 < credential.length) {
@@ -119,7 +123,7 @@ const BASE = 'https://keyless.example.test';
     }
     // The caller's own header under the scheme's name, its first letter upper
     // case: where it went out, the refusal names no option.
-    const auth = scheme?.auth ?? cfg.options?.auth ?? {};
+    const auth = scheme?.auth ?? CONFIGURED.auth ?? {};
     // The config omits the name where it is the default.
     const lower = String(auth.name ?? (0 < needs.length ? 'authorization' : '')).toLowerCase();
     if ('header' !== (auth.in ?? 'header') || '' === lower) {

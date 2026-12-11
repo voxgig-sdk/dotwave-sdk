@@ -19,18 +19,7 @@ Create a new SDK client instance.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `options` | `Hash` | SDK configuration options. |
-| `options["apikey"]` | `String` | API key for authentication. |
-| `options["base"]` | `String` | Base URL of the API server. |
-| `options["prefix"]` | `String` | URL path prefix prepended to all requests. |
-| `options["suffix"]` | `String` | URL path suffix appended to all requests. |
-| `options["headers"]` | `Hash` | Headers sent with every request. |
-| `options["params"]` | `Hash` | Defaults for the path and query parameters an operation declares, keyed by the model's name or the API's: used where the call and the entity give none, and for the placeholders of a direct request's path. A parameter no operation declares is never sent. |
-| `options["feature"]` | `Hash` | Feature activation flags. |
-| `options["extend"]` | `Array` | Additional feature instances to load. |
-| `options["system"]` | `Hash` | System overrides, such as a custom fetch function. |
-| `options["tls"]` | `Hash` | Trust for the transport's TLS: `fingerprint`, the server certificate's SHA-256, bare or colon-paired, or `ca`, a PEM trusted as the authority. Verification stays on. |
-
+| `options` | `Hash` | SDK configuration options, listed under [Client options](#client-options). |
 
 ### Static Methods
 
@@ -639,22 +628,34 @@ Return the entity name.
 
 A client takes these options when it is created. Where you leave one out, it
 starts from the default shown: the SDK's own configuration where it sets one,
-else the option schema's.
-A dotted name is a key inside a block, so `allow.method` is the
-`method` key of `allow`.
+else the option schema's. The rows run by concern, from the credential to the
+code a caller supplies, and by name within each.
+A dotted name is a key inside a block, so `auth.basic` is the
+`basic` key of `auth`.
 A credential's default is never printed.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `allow.method` | string | `'GET,PUT,POST,PATCH,DELETE,OPTIONS'` | The HTTP methods the client may send, comma-separated. |
-| `allow.op` | string | `'create,update,patch,load,list,remove,command,direct,graphql'` | The operations the client may call, comma-separated, each an operation key such as `load` or `<entity>.<op>`. |
 | `apikey` | string | none | The API key the client authenticates with. |
-| `auth` | map | `{basic: false, in: '', name: 'x-api-key', prefix: '', scheme: ''}` | How the client sends its credential, set key by key in the `auth.*` rows. Null sends no credential, even where one is set. |
+| `auth` | map | `{basic: false, in: '', name: 'x-api-key', prefix: '', scheme: ''}` | How the client sends its credential, set key by key in the rows that follow it. Null sends no credential, even where one is set. |
 | `auth.basic` | boolean | `false` | Whether the API key is sent as an HTTP Basic credential. |
 | `auth.in` | string | `''` | Where the credential is sent: `header`, `query` or `cookie`. Empty is the header. |
 | `auth.name` | string | `'x-api-key'` | The header, query parameter or cookie that carries the credential. Empty is the name the API declares. |
 | `auth.prefix` | string | `''` | The scheme word sent before the credential, such as `Bearer`. Empty sends the credential alone. |
 | `base` | string | `'https://api.dotwave.ai'` | The base URL every request path is joined to. |
+| `prefix` | string | `''` | A path added before every request path. |
+| `server` | string \| map \| nil | none | The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty base URL option wins. |
+| `suffix` | string | `''` | A path added after every request path. |
+| `headers` | map | `{content-type: 'application/json'}` | Headers sent with every request, keyed by header name. |
+| `params` | map | none | Default values for path and query parameters, keyed by parameter name. A value given on the call or the entity wins, and an operation never receives a parameter it does not declare. |
+| `maxBuffer` | number \| nil | none | The most bytes a response body read into memory may hold. Unset, the client allows 16 MiB. |
+| `system.fetch` | any | none | A transport function the client sends every request through, in place of its own. |
+| `test.active` | boolean | `false` | Whether the client is in test mode. |
+| `test.entity` | map | none | Test-mode settings, keyed by entity name. |
+| `tls.ca` | string | `''` | A PEM certificate authority, trusted in place of the system's. |
+| `tls.fingerprint` | string | `''` | The SHA-256 fingerprint of the one server certificate to trust. |
+| `allow.method` | string | `'GET,PUT,POST,PATCH,DELETE,OPTIONS'` | The HTTP methods the client may send, comma-separated. |
+| `allow.op` | string | `'create,update,patch,load,list,remove,command,direct,graphql'` | The operations the client may call, comma-separated, each an operation key such as `load` or `<entity>.<op>`. |
 | `clean.active` | boolean | `true` | Whether the client masks credentials in everything it emits. |
 | `clean.hint` | string | `'0'` | How many trailing characters of a masked value stay visible. |
 | `clean.keys` | string | `'key,secret,token,refresh,password,passwd,authorization,cookie,credential,signature'` | Field names whose values are masked, comma-separated, matched by containment ignoring case, `-` and `_`. |
@@ -664,17 +665,6 @@ A credential's default is never printed.
 | `entity` | map | none | Settings per entity, keyed by entity name. |
 | `extend` | any | none | Feature instances to add to the client, beside those its options switch on. |
 | `feature` | map | none | Settings per feature, keyed by feature name. Each feature lists its own options. |
-| `headers` | map | `{content-type: 'application/json'}` | Headers sent with every request, keyed by header name. |
-| `maxBuffer` | number \| nil | none | The most bytes a response body read into memory may hold. Unset, the client allows 16 MiB. |
-| `params` | map | none | Default values for path and query parameters, keyed by parameter name. A value given on the call or the entity wins, and an operation never receives a parameter it does not declare. |
-| `prefix` | string | `''` | A path added before every request path. |
-| `server` | string \| map \| nil | none | The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty `base` wins. |
-| `suffix` | string | `''` | A path added after every request path. |
-| `system.fetch` | any | none | A transport function the client sends every request through, in place of its own. |
-| `test.active` | boolean | `false` | Whether the client is in test mode. |
-| `test.entity` | map | none | Test-mode settings, keyed by entity name. |
-| `tls.ca` | string | `''` | A PEM certificate authority, trusted in place of the system's. |
-| `tls.fingerprint` | string | `''` | The SHA-256 fingerprint of the one server certificate to trust. |
 | `utility` | map | none | Utilities to use in place of the client's own, keyed by utility name. |
 
 

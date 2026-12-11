@@ -142,7 +142,7 @@ class CompletionEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Completion fields).
+     * @param array $args Match filter (Completion fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class CompletionEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Completion fields).
+     * @return array The current match filter (Completion fields, and path parameters of its routes).
      */
     public function match_get()
     {

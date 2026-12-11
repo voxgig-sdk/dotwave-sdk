@@ -12,6 +12,18 @@ Learn more about Voxgig SDKs at [voxgig.com/sdk](https://voxgig.com/sdk/).
 
 Full documentation for this SDK: [https://voxgig-sdk.github.io/dotwave-sdk/](https://voxgig-sdk.github.io/dotwave-sdk/)
 
+```mermaid
+flowchart LR
+  e_project["Project"]
+  e_session["Session"]
+  e_usage["Usage"]
+  e_normalized_meter_event["NormalizedMeterEvent"]
+  e_project -- field --> e_session
+  e_usage -- segment --> e_normalized_meter_event
+```
+
+Also: ClientSecret, Completion, Model, Openapi.
+
 > TypeScript, Python, PHP, Go, Ruby, Lua SDKs, a CLI with an interactive REPL, an MCP server for AI agents, and the Postman collections package — all generated from one OpenAPI spec by [@voxgig/sdkgen](https://github.com/voxgig/sdkgen).
 
 > **Features:** `debug`, `idempotency`, `metrics`, `paging`, `ratelimit`, `retry`, `secrets`, `test`, `timeout` — opt-in,

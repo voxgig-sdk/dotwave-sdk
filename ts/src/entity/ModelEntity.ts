@@ -16,11 +16,12 @@ import type {
 
 import type {
   Model,
+  ModelMatch,
   ModelListMatch,
 } from '../DotwaveTypes'
 
 
-class ModelEntity extends DotwaveEntityBase<Model> {
+class ModelEntity extends DotwaveEntityBase<Model, ModelMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

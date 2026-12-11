@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PagingFeature = void 0;
 const BaseFeature_1 = require("../base/BaseFeature");
+const OptionUtility_1 = require("../../utility/OptionUtility");
 class PagingFeature extends BaseFeature_1.BaseFeature {
     version = '0.0.1';
     name = 'paging';
@@ -134,7 +135,7 @@ class PagingFeature extends BaseFeature_1.BaseFeature {
             }
         }
         // A link to another origin is recorded, never followed, and ends the walk.
-        const base = null == ctx.spec ? ctx.options?.base : ctx.spec.base;
+        const base = null == ctx.spec ? (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.base) : ctx.spec.base;
         if (null != paging.next) {
             paging.next = this._resolve(paging.next, ctx.spec?.url);
         }

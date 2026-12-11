@@ -418,6 +418,7 @@ initialiser
 [Cc][Aa][Rr][Dd]
 [Rr][Ee][Qq][Uu][Ii][Rr][Ee][Dd]
 [Ll][Ii][Vv][Ee]
+[Aa][Pp][Ii][Kk][Ee][Yy]
 [Rr][Uu][Nn][Ss]
 [Ff][Oo][Rr]
 [Rr][Ee][Aa][Ll]

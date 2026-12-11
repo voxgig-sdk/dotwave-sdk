@@ -160,7 +160,7 @@ function offline(opts) {
 // A client the sweep cannot build leaves nothing swept: a harness error, not a leak.
 function construct(opts) {
     try {
-        return new __1.SDK(offline(opts));
+        return (0, index_1.extendedClient)(offline(opts));
     }
     catch (err) {
         throw new Error('clean harness: the client could not be constructed, so nothing was swept: ' +
@@ -171,7 +171,7 @@ function construct(opts) {
 // written on the transport's own copy, which no diagnostic reads.
 const SIGNS = (() => {
     const sdk = construct({ apikey: CANARY.apikey, secret: CANARY.secret });
-    const name = sdk.options().auth?.scheme;
+    const name = (0, index_1.atHome)(sdk.options()).auth?.scheme;
     return 'hmac' === (sdk._rootctx.config.schemes || []).find((s) => name === s.name)?.kind;
 })();
 // Every diagnostic feature this SDK ships, on, each with a capturing sink.
@@ -481,7 +481,7 @@ function capabilitySdk(sinks, listed, cleanopts) {
         extend: [new CaptureFeature(sinks)],
         clean: { values: CANARY.value, ...(cleanopts || {}) },
     };
-    return new __1.SDK(opts);
+    return (0, index_1.extendedClient)(opts);
 }
 async function transfer(sdk, slot, ctrl, sinks) {
     const held = ctrl.explain;
@@ -546,7 +546,7 @@ async function transfer(sdk, slot, ctrl, sinks) {
         for (const cleanblock of [{ clean: { values: CANARY.value } }, {}]) {
             let rejected = undefined;
             try {
-                new __1.SDK(offline({ apikey: { value: CANARY.apikey }, ...cleanblock }));
+                new __1.SDK((0, index_1.atPath)(offline({ apikey: { value: CANARY.apikey }, ...cleanblock })));
             }
             catch (e) {
                 rejected = e;
@@ -589,8 +589,8 @@ async function transfer(sdk, slot, ctrl, sinks) {
         // and is not changed by it.
         const util = makeSdk(SCENARIOS[0], sinks).utility();
         const cfgclean = { keys: 'zzsens', values: CANARY.config };
-        const built = { utility: util, config: { options: { clean: cfgclean } },
-            options: { clean: { values: CANARY.value } } };
+        const built = { utility: util, config: { options: (0, index_1.atPath)({ clean: cfgclean }) },
+            options: (0, index_1.atPath)({ clean: { values: CANARY.value } }) };
         built.options = util.makeOptions(built);
         const seeded = util.clean(built, 'config ' + CANARY.config + ' caller ' + CANARY.value);
         sinks.push({ name: 'config-clean', text: seeded });
@@ -614,7 +614,7 @@ async function transfer(sdk, slot, ctrl, sinks) {
         (0, node_assert_1.ok)(false === raw.ok && null != raw.err, 'a transport failure should fail direct()');
         sinks.push(...forms('direct', raw.err));
         // The clean registry holds every credential in plain form, and is no option.
-        const held = construct({ apikey: CANARY.apikey }).options();
+        const held = (0, index_1.atHome)(construct({ apikey: CANARY.apikey }).options());
         const optsjson = JSON.stringify(held);
         (0, node_assert_1.equal)(held.apikey, CANARY.apikey);
         (0, node_assert_1.deepStrictEqual)(leaks(optsjson.replace(JSON.stringify(CANARY.apikey), '')), [], 'options() carries a credential beyond the option the caller set: ' + optsjson);

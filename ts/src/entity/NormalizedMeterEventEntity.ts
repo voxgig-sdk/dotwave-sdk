@@ -16,6 +16,7 @@ import type {
 
 import type {
   NormalizedMeterEvent,
+  NormalizedMeterEventMatch,
   NormalizedMeterEventLoadMatch,
 } from '../DotwaveTypes'
 import { BinaryHandle as DotwaveBinaryHandle } from '../utility/codec/HandleCodec'
@@ -28,7 +29,7 @@ const BINARY_SLOTS = {
 }
 
 
-class NormalizedMeterEventEntity extends DotwaveEntityBase<NormalizedMeterEvent> {
+class NormalizedMeterEventEntity extends DotwaveEntityBase<NormalizedMeterEvent, NormalizedMeterEventMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

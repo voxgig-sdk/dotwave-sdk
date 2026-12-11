@@ -16,11 +16,12 @@ import type {
 
 import type {
   Project,
+  ProjectMatch,
   ProjectLoadMatch,
 } from '../DotwaveTypes'
 
 
-class ProjectEntity extends DotwaveEntityBase<Project> {
+class ProjectEntity extends DotwaveEntityBase<Project, ProjectMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

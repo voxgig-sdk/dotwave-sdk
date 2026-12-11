@@ -482,6 +482,7 @@ class DotwaveConfig
           ],
           'relations' => [
             'ancestors' => [],
+            'area' => '$.main.kit.area.chat',
           ],
         ],
         'model' => [
@@ -606,7 +607,14 @@ class DotwaveConfig
             ],
           ],
           'relations' => [
-            'ancestors' => [],
+            'ancestors' => [
+              [
+                [
+                  'entity' => '$.main.kit.entity.usage',
+                  'kind' => 'segment',
+                ],
+              ],
+            ],
           ],
         ],
         'openapi' => [
@@ -1061,7 +1069,15 @@ class DotwaveConfig
             ],
           ],
           'relations' => [
-            'ancestors' => [],
+            'ancestors' => [
+              [
+                [
+                  'entity' => '$.main.kit.entity.project',
+                  'kind' => 'field',
+                  'via' => 'project_id',
+                ],
+              ],
+            ],
           ],
         ],
         'usage' => [

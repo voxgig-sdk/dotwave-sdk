@@ -142,7 +142,7 @@ class ProjectEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Project fields).
+     * @param array $args Match filter (Project fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class ProjectEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Project fields).
+     * @return array The current match filter (Project fields, and path parameters of its routes).
      */
     public function match_get()
     {

@@ -4,6 +4,7 @@ const node_test_1 = require("node:test");
 const __1 = require("..");
 const definition_runner_1 = require("./definition-runner");
 const utility_1 = require("./utility");
+const index_1 = require("./utility/index");
 // Generated from the API definition, not from the model this SDK was built
 // from: the route, the declared query parameters, the credential the security
 // scheme names, and the definition's own response example.
@@ -18,7 +19,7 @@ const PLAN = JSON.parse("[{\"entity\":\"client_secret\",\"accessor\":\"ClientSec
                 t.skip(control.reason || 'skipped via sdk-test-control.json');
                 return;
             }
-            await (0, definition_runner_1.runDefinitionPoint)(__1.SDK, point);
+            await (0, definition_runner_1.runDefinitionPoint)(__1.SDK, point, index_1.atPath);
         });
     }
 });

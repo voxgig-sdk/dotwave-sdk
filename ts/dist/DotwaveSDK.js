@@ -52,7 +52,7 @@ const Utility_1 = require("./utility/Utility");
 const ResultBodyUtility_1 = require("./utility/ResultBodyUtility");
 const MediaUtility_1 = require("./utility/MediaUtility");
 const MakeRequestUtility_1 = require("./utility/MakeRequestUtility");
-const PrepareMethodUtility_1 = require("./utility/PrepareMethodUtility");
+const OptionUtility_1 = require("./utility/OptionUtility");
 const ParamUtility_1 = require("./utility/ParamUtility");
 const BinaryUtility_1 = require("./utility/BinaryUtility");
 Object.defineProperty(exports, "BinarySource", { enumerable: true, get: function () { return BinaryUtility_1.BinarySource; } });
@@ -86,9 +86,8 @@ class DotwaveSDK {
                 value: this[key], enumerable: false, writable: true, configurable: true
             });
         }
-        const struct = this._utility.struct;
-        const getpath = struct.getpath;
-        if (true === getpath(this._options.feature, 'test.active')) {
+        const rootctx = this._rootctx;
+        if (true === (0, OptionUtility_1.featureOption)(rootctx, 'test', 'active')) {
             this._mode = 'test';
         }
         this._rootctx.options = this._options;
@@ -100,12 +99,11 @@ class DotwaveSDK {
         // the `test` feature installs the base mock transport and the features
         // whose model declares `transport: 'wrap'` wrap whatever is current,
         // so `test` must be added before them to sit at the base of the chain.
-        const extend = this._options.extend || [];
-        const featureorder = getpath(this._options, '__derived__.featureorder') || [];
+        const extend = (0, OptionUtility_1.option)(rootctx, OptionUtility_1.OPTION.extend) || [];
+        const featureorder = (0, OptionUtility_1.option)(rootctx, OptionUtility_1.DERIVED.featureorder) || [];
         const placed = new Set();
         for (const fname of featureorder) {
-            const fopts = this._options.feature[fname] || {};
-            if (fopts.active) {
+            if ((0, OptionUtility_1.featureOption)(rootctx, fname, 'active')) {
                 // An active name with no generated class is legal when an
                 // extend-supplied instance carries that name (station's adopt
                 // path): the instance takes the slot the order gives its name.
@@ -121,7 +119,7 @@ class DotwaveSDK {
         }
         // An extend feature is active by its option, else by its own flag.
         for (let f of extend) {
-            const fa = this._options.feature[f.name]?.active;
+            const fa = (0, OptionUtility_1.featureOption)(rootctx, f.name, 'active');
             if (!placed.has(f) && (true === fa || (null == fa && true === f.active))) {
                 featureAdd(this._rootctx, f);
             }
@@ -157,16 +155,16 @@ class DotwaveSDK {
             opname: 'prepare',
             ctrl: fetchargs.ctrl || {},
         }, this._rootctx);
-        const options = this._options;
         const method = String(fetchargs.method || 'GET').toUpperCase();
-        if (!(0, PrepareMethodUtility_1.allowed)(options.allow.method, method)) {
+        if (!(0, OptionUtility_1.allows)((0, OptionUtility_1.option)(ctx, OptionUtility_1.DERIVED.allowmethod), method)) {
             return ctx.error('spec_method_allow', 'Method "' + method +
-                '" not allowed by SDK option allow.method value: "' + options.allow.method + '"');
+                '" not allowed by SDK option ' + OptionUtility_1.OPTION['allow.method'].path + ' value: "' +
+                (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['allow.method']) + '"');
         }
         const spec = {
-            base: options.base,
-            prefix: options.prefix,
-            suffix: options.suffix,
+            base: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.base),
+            prefix: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['path.prefix']),
+            suffix: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['path.suffix']),
             path: fetchargs.path || '',
             method,
             params: (0, ParamUtility_1.directParams)(ctx, fetchargs.path, fetchargs.params),
@@ -206,11 +204,12 @@ class DotwaveSDK {
     // Blocking it means denying BOTH the 'direct' and 'graphql' tokens, since
     // either one reaches the same endpoint.
     async direct(fetchargs) {
-        if (!(0, PrepareMethodUtility_1.allowed)(this._options.allow.op, 'direct')) {
+        if (!(0, OptionUtility_1.allows)((0, OptionUtility_1.option)(this._rootctx, OptionUtility_1.DERIVED.allowop), 'direct')) {
             return {
                 ok: false,
                 err: new Error('DotwaveSDK: direct: operation not allowed by' +
-                    ' SDK option allow.op value: "' + this._options.allow.op + '"'),
+                    ' SDK option ' + OptionUtility_1.OPTION['allow.op'].path + ' value: "' +
+                    (0, OptionUtility_1.option)(this._rootctx, OptionUtility_1.OPTION['allow.op']) + '"'),
             };
         }
         return this._rawRequest(fetchargs);
@@ -291,12 +290,12 @@ class DotwaveSDK {
         }
     }
     async graphql(query, variables, ctrl) {
-        const options = this._options;
-        if (!(0, PrepareMethodUtility_1.allowed)(options.allow.op, 'graphql')) {
+        if (!(0, OptionUtility_1.allows)((0, OptionUtility_1.option)(this._rootctx, OptionUtility_1.DERIVED.allowop), 'graphql')) {
             return {
                 ok: false,
                 err: new Error('DotwaveSDK: graphql: operation not allowed by' +
-                    ' SDK option allow.op value: "' + options.allow.op + '"'),
+                    ' SDK option ' + OptionUtility_1.OPTION['allow.op'].path + ' value: "' +
+                    (0, OptionUtility_1.option)(this._rootctx, OptionUtility_1.OPTION['allow.op']) + '"'),
             };
         }
         const res = await this._rawRequest({
@@ -385,10 +384,14 @@ class DotwaveSDK {
         const getdef = struct.getdef;
         const clone = struct.clone;
         const setprop = struct.setprop;
+        const isnode = struct.isnode;
         const sdkopts = getdef(clone(sdkoptsarg), {});
         const testopts = getdef(clone(testoptsarg), {});
         setprop(testopts, 'active', true);
-        setpath(sdkopts, 'feature.test', testopts);
+        setpath(sdkopts, OptionUtility_1.OPTION.feature.path + '.test', isnode(testopts) ? {} : testopts);
+        for (const key of isnode(testopts) ? Object.keys(testopts) : []) {
+            setpath(sdkopts, (0, OptionUtility_1.featurePath)('test', key), testopts[key]);
+        }
         const testsdk = new DotwaveSDK(sdkopts);
         testsdk._mode = 'test';
         return testsdk;

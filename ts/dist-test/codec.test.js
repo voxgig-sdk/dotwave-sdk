@@ -5,7 +5,7 @@ const node_assert_1 = require("node:assert");
 const node_http_1 = require("node:http");
 const __1 = require("..");
 const index_1 = require("./utility/index");
-const PROBE = new __1.DotwaveSDK({ base: 'http://127.0.0.1:1', auth: null });
+const PROBE = new __1.DotwaveSDK((0, index_1.atPath)({ base: 'http://127.0.0.1:1', auth: null }));
 const CONFIG = PROBE._rootctx.config;
 function accessors(client) {
     const out = {};
@@ -196,7 +196,9 @@ function cases() {
                     out.push({
                         name: label + ' refuses a bare stream past maxBuffer, read no further',
                         run: async (client, net) => {
-                            const small = new __1.DotwaveSDK({ base: client.options().base, auth: null, maxBuffer: 1024 });
+                            const small = new __1.DotwaveSDK((0, index_1.atPath)({
+                                base: (0, index_1.atHome)(client.options()).base, auth: null, maxBuffer: 1024
+                            }));
                             let pulled = 0;
                             const stream = (async function* () {
                                 for (let i = 0; i < 64; i++) {
@@ -452,7 +454,7 @@ function storeCases(acc) {
             arrivals.length = 0;
             answer = {};
             try {
-                await kase.run(new __1.DotwaveSDK({ base, auth: null }), net);
+                await kase.run(new __1.DotwaveSDK((0, index_1.atPath)({ base, auth: null })), net);
             }
             catch (err) {
                 failed++;
@@ -566,8 +568,8 @@ else if (0 < ORIGINS_LACK.length) {
             'a download follows to another origin, bare' : 'an upload never follows to another origin'), async () => {
             arrived.length = 0;
             const want = 'read' === way ? point.response.media : 'application/json';
-            const client = new __1.DotwaveSDK((0, index_1.signed)({ base: apibase, apikey: SECRET, secret: SECRET,
-                clean: { values: SECRET }, headers: { authorization: 'Bearer ' + SECRET, 'x-want': want } }));
+            const client = new __1.DotwaveSDK((0, index_1.atPath)((0, index_1.signed)({ base: apibase, apikey: SECRET, secret: SECRET,
+                clean: { values: SECRET }, headers: { authorization: 'Bearer ' + SECRET, 'x-want': want } })));
             const { match } = needs(point);
             const ent = client[accessor]();
             ent.data(match);
@@ -614,12 +616,12 @@ else if (0 < ORIGINS_LACK.length) {
     const FILE = Buffer.from('CORE-' + 'c'.repeat(95));
     const core = (status, headers, body) => {
         const sent = [];
-        const client = new __1.DotwaveSDK({ base: 'http://api.test', auth: null, system: {
+        const client = new __1.DotwaveSDK((0, index_1.atPath)({ base: 'http://api.test', auth: null, system: {
                 fetch: async (_url, def) => {
                     sent.push(def.headers);
                     return new Response(body, { status, headers });
                 },
-            } });
+            } }));
         const ent = client[read.accessor]();
         ent.data(needs(read.point).match);
         ent.match(needs(read.point).match);

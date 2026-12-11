@@ -485,7 +485,8 @@ class Config {
                 }
             },
             "relations": {
-                "ancestors": []
+                "ancestors": [],
+                "area": "$.main.kit.area.chat"
             }
         },
         "model": {
@@ -610,7 +611,14 @@ class Config {
                 }
             },
             "relations": {
-                "ancestors": []
+                "ancestors": [
+                    [
+                        {
+                            "entity": "$.main.kit.entity.usage",
+                            "kind": "segment"
+                        }
+                    ]
+                ]
             }
         },
         "openapi": {
@@ -1065,7 +1073,15 @@ class Config {
                 }
             },
             "relations": {
-                "ancestors": []
+                "ancestors": [
+                    [
+                        {
+                            "entity": "$.main.kit.entity.project",
+                            "kind": "field",
+                            "via": "project_id"
+                        }
+                    ]
+                ]
             }
         },
         "usage": {

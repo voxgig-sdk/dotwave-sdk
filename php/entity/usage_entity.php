@@ -142,7 +142,7 @@ class UsageEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Usage fields).
+     * @param array $args Match filter (Usage fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class UsageEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Usage fields).
+     * @return array The current match filter (Usage fields, and path parameters of its routes).
      */
     public function match_get()
     {

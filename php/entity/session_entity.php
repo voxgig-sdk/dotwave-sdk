@@ -142,7 +142,7 @@ class SessionEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Session fields).
+     * @param array $args Match filter (Session fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class SessionEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Session fields).
+     * @return array The current match filter (Session fields, and path parameters of its routes).
      */
     public function match_get()
     {

@@ -5,6 +5,12 @@
       "desc": ""
     },
     "kit": {
+      "area": {
+        "chat": {
+          "name": "chat",
+          "segment": "chat"
+        }
+      },
       "author": {
         "name": "",
         "url": ""
@@ -25,6 +31,9 @@
       },
       "contributor": {},
       "copies": "overwrite",
+      "diagram": {
+        "active": true
+      },
       "doc": {
         "active": true,
         "assets": {
@@ -425,7 +434,8 @@
             }
           },
           "relations": {
-            "ancestors": []
+            "ancestors": [],
+            "area": "$.main.kit.area.chat"
           }
         },
         "model": {
@@ -579,7 +589,14 @@
             }
           },
           "relations": {
-            "ancestors": []
+            "ancestors": [
+              [
+                {
+                  "entity": "$.main.kit.entity.usage",
+                  "kind": "segment"
+                }
+              ]
+            ]
           }
         },
         "openapi": {
@@ -1120,7 +1137,15 @@
             }
           },
           "relations": {
-            "ancestors": []
+            "ancestors": [
+              [
+                {
+                  "entity": "$.main.kit.entity.project",
+                  "kind": "field",
+                  "via": "project_id"
+                }
+              ]
+            ]
           }
         },
         "usage": {
@@ -3938,12 +3963,18 @@
           "unspecified": 0
         },
         "description": "The .wave API, in public beta: the session-based interface to hosted continuous models. `live` sessions are full-duplex conversations with `nemotron-voicechat`, and `transcription` sessions stream speech-to-text with `nemotron-asr-streaming`. Authenticate with the project's API key, `Authorization: Bearer wk_…`. Create API keys in the console. New accounts start with $10 of credit; no card required.",
-        "security": {
-          "in": "header",
-          "name": "x-api-key",
-          "prefix": "",
-          "scheme": "apikey",
-          "type": "apiKey"
+        "requirement": [
+          [
+            "apikey"
+          ]
+        ],
+        "scheme": {
+          "apikey": {
+            "in": "header",
+            "name": "x-api-key",
+            "prefix": "",
+            "type": "apiKey"
+          }
         },
         "servers": [
           {
@@ -3963,6 +3994,7 @@
           "group": "policy",
           "name": "allow.method",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -3980,6 +4012,7 @@
           "group": "policy",
           "name": "allow.op",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -3997,6 +4030,7 @@
           "group": "credential",
           "name": "apikey",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4009,10 +4043,11 @@
         },
         "auth": {
           "active": true,
-          "desc": "How the client sends its credential, set key by key in the `auth.*` rows. Null sends no credential, even where one is set.",
+          "desc": "How the client sends its credential, set key by key in the rows that follow it. Null sends no credential, even where one is set.",
           "group": "auth",
           "name": "auth",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4020,7 +4055,7 @@
           "was": [],
           "when": {
             "required": {
-              "desc": "How the client sends its credential, set key by key in the `auth.*` rows. Null sends no credential, so a client that calls only endpoints needing none is created without one."
+              "desc": "How the client sends its credential, set key by key in the rows that follow it. Null sends no credential, so a client that calls only endpoints needing none is created without one."
             }
           }
         },
@@ -4031,6 +4066,7 @@
           "group": "auth",
           "name": "auth.active",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4048,6 +4084,7 @@
           "group": "auth",
           "name": "auth.basic",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4065,6 +4102,7 @@
           "group": "auth",
           "name": "auth.in",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4082,6 +4120,7 @@
           "group": "auth",
           "name": "auth.name",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4099,6 +4138,7 @@
           "group": "auth",
           "name": "auth.prefix",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4116,6 +4156,7 @@
           "group": "auth",
           "name": "auth.scheme",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4133,6 +4174,7 @@
           "group": "endpoint",
           "name": "base",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4150,6 +4192,7 @@
           "group": "redaction",
           "name": "clean.active",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4167,6 +4210,7 @@
           "group": "redaction",
           "name": "clean.hint",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4184,6 +4228,7 @@
           "group": "redaction",
           "name": "clean.keys",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4201,6 +4246,7 @@
           "group": "redaction",
           "name": "clean.mask",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4218,6 +4264,7 @@
           "group": "redaction",
           "name": "clean.min",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4235,6 +4282,7 @@
           "group": "redaction",
           "name": "clean.values",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4252,6 +4300,7 @@
           "group": "credential",
           "name": "client.id",
           "path": "feature.secrets.exchange.clientid",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4269,6 +4318,7 @@
           "group": "credential",
           "name": "client.scope",
           "path": "feature.secrets.exchange.scope",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4286,6 +4336,7 @@
           "group": "credential",
           "name": "client.secret",
           "path": "feature.secrets.exchange.clientsecret",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4302,6 +4353,7 @@
           "group": "extension",
           "name": "entity",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4325,6 +4377,7 @@
           "group": "extension",
           "name": "extend",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4342,6 +4395,7 @@
           "group": "extension",
           "name": "feature",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4359,6 +4413,7 @@
           "group": "request",
           "name": "headers",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4379,6 +4434,7 @@
           "group": "credential",
           "name": "key.id",
           "path": "apikey",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4396,6 +4452,7 @@
           "group": "credential",
           "name": "key.secret",
           "path": "secret",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4412,6 +4469,7 @@
           "group": "transport",
           "name": "limit.buffer",
           "path": "maxBuffer",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4436,6 +4494,7 @@
           "group": "request",
           "name": "params",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4463,6 +4522,7 @@
           "group": "credential",
           "name": "password",
           "path": "secret",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4480,6 +4540,7 @@
           "group": "endpoint",
           "name": "path.prefix",
           "path": "prefix",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4497,6 +4558,7 @@
           "group": "endpoint",
           "name": "path.suffix",
           "path": "suffix",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4514,6 +4576,7 @@
           "group": "credential",
           "name": "refresh",
           "path": "feature.secrets.exchange.refresh",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4526,10 +4589,11 @@
         },
         "server.name": {
           "active": true,
-          "desc": "The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty `base` wins.",
+          "desc": "The name of a declared server, or values for the variables in the base URL keyed by variable name. A non-empty base URL option wins.",
           "group": "endpoint",
           "name": "server.name",
           "path": "server",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4557,6 +4621,7 @@
           "group": "endpoint",
           "name": "server.variable",
           "path": "server",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4576,6 +4641,7 @@
           "group": "transport",
           "name": "system.fetch",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4593,6 +4659,7 @@
           "group": "transport",
           "name": "system.nonce",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4617,6 +4684,7 @@
           "group": "transport",
           "name": "system.now",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4642,6 +4710,7 @@
           "group": "transport",
           "name": "test.active",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4658,6 +4727,7 @@
           "group": "transport",
           "name": "test.entity",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4678,6 +4748,7 @@
           "group": "transport",
           "name": "tls.ca",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4695,6 +4766,7 @@
           "group": "transport",
           "name": "tls.fingerprint",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4712,6 +4784,7 @@
           "group": "credential",
           "name": "token",
           "path": "apikey",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4729,6 +4802,7 @@
           "group": "credential",
           "name": "username",
           "path": "apikey",
+          "reason": "",
           "required": false,
           "secret": true,
           "target": [],
@@ -4745,6 +4819,7 @@
           "group": "extension",
           "name": "utility",
           "path": "",
+          "reason": "",
           "required": false,
           "secret": false,
           "target": [],
@@ -4826,6 +4901,7 @@
           "package": "@voxgig/sdkgen",
           "provides": {
             "binary": true,
+            "option": true,
             "schema": true,
             "sekreto": true,
             "sign": true
@@ -4926,7 +5002,9 @@
               "active": false
             }
           },
-          "provides": {},
+          "provides": {
+            "option": true
+          },
           "publish": {
             "recipe": false,
             "registry": {
@@ -5016,7 +5094,9 @@
               "active": false
             }
           },
-          "provides": {},
+          "provides": {
+            "option": true
+          },
           "publish": {
             "recipe": false,
             "registry": {
@@ -5369,6 +5449,7 @@
           "package": "@voxgig/sdkgen",
           "provides": {
             "binary": true,
+            "option": true,
             "schema": true,
             "sekreto": true,
             "sign": true
@@ -5559,6 +5640,7 @@
           "package": "@voxgig/sdkgen",
           "provides": {
             "binary": true,
+            "option": true,
             "schema": true,
             "sekreto": true,
             "sign": true

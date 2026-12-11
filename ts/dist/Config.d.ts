@@ -323,6 +323,7 @@ declare class Config {
             };
             relations: {
                 ancestors: never[];
+                area: string;
             };
         };
         model: {
@@ -411,7 +412,10 @@ declare class Config {
                 };
             };
             relations: {
-                ancestors: never[];
+                ancestors: {
+                    entity: string;
+                    kind: string;
+                }[][];
             };
         };
         openapi: {
@@ -656,7 +660,11 @@ declare class Config {
                 };
             };
             relations: {
-                ancestors: never[];
+                ancestors: {
+                    entity: string;
+                    kind: string;
+                    via: string;
+                }[][];
             };
         };
         usage: {

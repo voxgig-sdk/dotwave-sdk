@@ -460,6 +460,7 @@ func MakeConfig() map[string]any {
 				},
 				"relations": map[string]any{
 					"ancestors": []any{},
+					"area": "$.main.kit.area.chat",
 				},
 			},
 			"model": map[string]any{
@@ -584,7 +585,14 @@ func MakeConfig() map[string]any {
 					},
 				},
 				"relations": map[string]any{
-					"ancestors": []any{},
+					"ancestors": []any{
+						[]any{
+							map[string]any{
+								"entity": "$.main.kit.entity.usage",
+								"kind": "segment",
+							},
+						},
+					},
 				},
 			},
 			"openapi": map[string]any{
@@ -1039,7 +1047,15 @@ func MakeConfig() map[string]any {
 					},
 				},
 				"relations": map[string]any{
-					"ancestors": []any{},
+					"ancestors": []any{
+						[]any{
+							map[string]any{
+								"entity": "$.main.kit.entity.project",
+								"kind": "field",
+								"via": "project_id",
+							},
+						},
+					},
 				},
 			},
 			"usage": map[string]any{

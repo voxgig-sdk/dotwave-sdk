@@ -24,6 +24,7 @@ exports.transferLimits = transferLimits;
 exports.transferMoved = transferMoved;
 exports.transferOf = transferOf;
 const MediaUtility_1 = require("./MediaUtility");
+const OptionUtility_1 = require("./OptionUtility");
 // A file transfer is bounded by connect and idle time, never by a deadline on
 // the whole exchange.
 const TRANSFER_CONNECT = 10000;
@@ -40,8 +41,7 @@ function transferOf(ctx, fetchdef) {
     return fetchdef?.transfer ?? ctx?.transfer ?? ctx?.ctrl?.transfer;
 }
 function binaryOptions(ctx) {
-    const options = ctx?.options ?? ctx?.client?.options?.();
-    return options?.feature?.binary ?? {};
+    return (0, OptionUtility_1.featureOptions)(ctx ?? {}, 'binary');
 }
 // A numeric option: a whole number within a safe integer, at least `min`;
 // anything else, a string included, takes the default and never "no limit".
@@ -246,7 +246,7 @@ function idempotent(ctx, fetchdef) {
     if (IDEMPOTENT.includes(method)) {
         return true;
     }
-    const name = String(ctx?.options?.feature?.idempotency?.header || 'idempotency-key').toLowerCase();
+    const name = String((0, OptionUtility_1.featureOption)(ctx ?? {}, 'idempotency', 'header') || 'idempotency-key').toLowerCase();
     return Object.keys(fetchdef?.headers || {}).some((key) => name === key.toLowerCase());
 }
 // The body for another attempt: a stream only from its reopen, never a stream

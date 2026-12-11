@@ -3,9 +3,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_test_1 = require("node:test");
 const node_assert_1 = require("node:assert");
 const __1 = require("../..");
+const index_1 = require("./index");
 (0, node_test_1.describe)('Custom', () => {
     (0, node_test_1.test)('basic', async () => {
-        const client = __1.DotwaveSDK.test({}, {
+        const client = __1.DotwaveSDK.test({}, (0, index_1.atPath)({
             apikey: 'APIKEY01',
             // NOTE: original utility.options must remain in place.
             utility: {
@@ -31,7 +32,7 @@ const __1 = require("../..");
                 result: () => ({ util: 'RESULT' }),
                 spec: () => ({ util: 'SPEC' }),
             }
-        });
+        }));
         const u = client.utility();
         (0, node_assert_1.equal)(u.auth().util, 'AUTH');
         (0, node_assert_1.equal)(u.body().util, 'BODY');

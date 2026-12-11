@@ -1,3 +1,4 @@
+import type { OptionEntry } from './types';
 declare const OPTSPEC: {
     allow: {
         method: string;
@@ -336,4 +337,5 @@ declare const OPTSPEC: {
     };
 };
 declare const ENTITYSPEC: {};
-export { OPTSPEC, ENTITYSPEC, };
+declare const OPTION: Record<string, OptionEntry>;
+export { OPTSPEC, ENTITYSPEC, OPTION, };

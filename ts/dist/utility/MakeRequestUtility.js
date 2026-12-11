@@ -6,6 +6,7 @@ const types_1 = require("../types");
 const BinaryUtility_1 = require("./BinaryUtility");
 const MediaUtility_1 = require("./MediaUtility");
 const TransferUtility_1 = require("./TransferUtility");
+const OptionUtility_1 = require("./OptionUtility");
 async function makeRequest(ctx) {
     // PreRequest feature hook has already provided a result.
     if (ctx.out.request) {
@@ -36,8 +37,9 @@ async function makeRequest(ctx) {
             const bytes = await (0, MediaUtility_1.readStreamWithin)(fetchdef.body, max);
             if (null == bytes) {
                 throw ctx.error('binary_too_large', 'A stream given as the body is read into memory ' +
-                    'before it is sent, and this one is longer than maxBuffer (' + max + ' bytes): ' +
-                    'send it as client.binary.stream(...), which the binary feature streams.');
+                    'before it is sent, and this one is longer than ' + OptionUtility_1.OPTION['limit.buffer'].path +
+                    ' (' + max + ' bytes): send it as client.binary.stream(...), which the binary ' +
+                    'feature streams.');
             }
             fetchdef.body = bytes;
             delete fetchdef.duplex;
@@ -80,7 +82,7 @@ async function makeRequest(ctx) {
     return response;
 }
 function maxBuffer(ctx) {
-    return (0, TransferUtility_1.numericOption)(ctx.options?.maxBuffer, 16777216);
+    return (0, TransferUtility_1.numericOption)((0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['limit.buffer']), 16777216);
 }
 // A request that failed once its signal aborted failed because of the abort.
 function abortError(ctx, err) {

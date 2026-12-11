@@ -378,7 +378,11 @@ func cleanNew(opts map[string]any) *sdk.DotwaveSDK {
 			panic(cleanHarnessError{r})
 		}
 	}()
-	return newClient(cleanOffline(opts))
+	client, err := extendedClient(cleanOffline(opts))
+	if err != nil {
+		panic(err)
+	}
+	return client
 }
 
 func cleanHarness(t *testing.T) {
@@ -394,10 +398,17 @@ func cleanHarness(t *testing.T) {
 // A signing scheme places no credential in the request: its signature is
 // written on the transport's own copy, which no diagnostic reads.
 var cleanSigns = func() bool {
-	options := cleanNew(map[string]any{
+	client := cleanNew(map[string]any{
 		"apikey": cleanCanary["apikey"], "secret": cleanCanary["secret"],
-	}).OptionsMap()
-	return "hmac" == core.ToMapAny(core.ToMapAny(options["__derived__"])["scheme"])["kind"]
+	})
+	name, _ := core.ToMapAny(atHome(client.OptionsMap())["auth"])["scheme"].(string)
+	schemes, _ := client.GetRootCtx().Config["schemes"].([]any)
+	for _, s := range schemes {
+		if scheme := core.ToMapAny(s); "" != name && name == scheme["name"] {
+			return "hmac" == scheme["kind"]
+		}
+	}
+	return false
 }()
 
 func cleanMakeSdk(scenario cleanScenario, sinks *[]cleanSink, cleanopts map[string]any,
@@ -783,10 +794,10 @@ func TestCleanSweep(t *testing.T) {
 	// sweep what the constructor produced, and what clean makes of the value
 	// should anything later quote it.
 	cleanCatch("mistyped", &sinks, func() error {
-		client := newClient(cleanOffline(map[string]any{
+		client := newClient(atPath(cleanOffline(map[string]any{
 			"apikey": map[string]any{"value": cleanCanary["apikey"]},
 			"clean":  map[string]any{"values": cleanCanary["value"]},
-		}))
+		})))
 		sinks = append(sinks, cleanSurfaces("mistyped", client)...)
 		sinks = append(sinks, cleanSurfaces("mistyped:quoted",
 			client.GetUtility().Clean(client.GetRootCtx(), "found map: "+cleanCanary["apikey"]))...)
@@ -875,8 +886,8 @@ func TestCleanSweep(t *testing.T) {
 	util := probe.GetUtility()
 	cfgctx := &core.Context{
 		Utility: util,
-		Config:  map[string]any{"options": map[string]any{"clean": cfgclean}},
-		Options: map[string]any{"clean": map[string]any{"values": cleanCanary["value"]}},
+		Config:  map[string]any{"options": atPath(map[string]any{"clean": cfgclean})},
+		Options: atPath(map[string]any{"clean": map[string]any{"values": cleanCanary["value"]}}),
 	}
 	cfgopts, err := util.MakeOptions(cfgctx)
 	if err != nil {
@@ -894,6 +905,24 @@ func TestCleanSweep(t *testing.T) {
 	}
 	if cfgclean["keys"] != "zzsens" || cfgclean["values"] != cleanCanary["config"] {
 		t.Errorf("the config's own clean block was changed: %v", cfgclean)
+	}
+
+	// A clean setting registers nothing as a secret, wherever the model places it.
+	setctx := &core.Context{
+		Utility: util,
+		Config:  map[string]any{"options": map[string]any{}},
+		Options: atPath(map[string]any{"clean": map[string]any{"keys": "key,pass"}}),
+	}
+	setopts, err := util.MakeOptions(setctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setctx.Options = setopts
+	if kept, _ := util.Clean(setctx, "a key,pass b").(string); kept != "a key,pass b" {
+		t.Errorf("a clean setting was taken for a secret: %q", kept)
+	}
+	if bykeys, _ := util.Clean(setctx, map[string]any{"pass": "v"}).(map[string]any); !reflect.DeepEqual(bykeys, map[string]any{"pass": cleanMask}) {
+		t.Errorf("the clean keys a caller set: expected pass masked, got %v", bykeys)
 	}
 
 	// With no clean option at all, the schema defaults still apply.
@@ -944,7 +973,7 @@ func TestCleanSweep(t *testing.T) {
 	}
 
 	// The clean registry holds every credential in plain form, and is no option.
-	held := cleanNew(map[string]any{"apikey": cleanCanary["apikey"]}).OptionsMap()
+	held := atHome(cleanNew(map[string]any{"apikey": cleanCanary["apikey"]}).OptionsMap())
 	helddump := cleanDump(reflect.ValueOf(held), 0)
 	if held["apikey"] != cleanCanary["apikey"] ||
 		0 < len(cleanLeaks(strings.Replace(helddump, cleanCanary["apikey"], "", 1))) {
@@ -1522,7 +1551,11 @@ func cleanCapabilitySdk(sinks *[]cleanSink, listed bool, cleanopts map[string]an
 			panic(cleanHarnessError{r})
 		}
 	}()
-	return newClient(opts)
+	client, err := extendedClient(opts)
+	if err != nil {
+		panic(err)
+	}
+	return client
 }
 
 func cleanTransfer(client *sdk.DotwaveSDK, slot cleanSlot, ctrl map[string]any, sinks *[]cleanSink) error {

@@ -4,6 +4,12 @@ exports.makeOptions = makeOptions;
 exports.secretsActive = secretsActive;
 const Schema_1 = require("../Schema");
 const CleanUtility_1 = require("./CleanUtility");
+const OptionUtility_1 = require("./OptionUtility");
+const CLEAN = ['active', 'keys', 'values', 'mask', 'hint', 'min'];
+// The auth options a scheme sets, by the key after `auth.` in each option's id.
+const SCHEME_AUTH = ['prefix', 'basic', 'in', 'name'];
+// A credential is one by its record, wherever the model moves it.
+const SECRETS = Object.values(OptionUtility_1.OPTION).filter((entry) => entry.active && entry.secret);
 function makeOptions(ctx) {
     const utility = ctx.utility;
     const options = ctx.options;
@@ -13,19 +19,21 @@ function makeOptions(ctx) {
     const merge = struct.merge;
     const validate = struct.validate;
     let opts = struct.clone(options || {});
-    const authSuppressed = null === (options || {}).auth;
+    const authSuppressed = null === read(options || {}, 'auth');
     let config = ctx.config || {};
     let cfgopts = config.options || {};
     const sdkname = config?.main?.name || 'SDK';
     const given = options || {};
     // The registry exists BEFORE validation, so rejecting a mistyped credential
-    // is clean too. An absent block is left out, or merge would erase the defaults.
-    const layer = (b) => null != b && 'object' === typeof b && !Array.isArray(b) ? b : {};
-    const cleancfg = (0, CleanUtility_1.makeCleanConfig)(merge([{}, Schema_1.OPTSPEC.clean,
-        struct.clone(layer(cfgopts.clean)), layer(opts.clean)]));
+    // is clean too. An absent setting is left out, or merge would erase the defaults.
+    const layer = (b) => Object.fromEntries(CLEAN.map((key) => [key, read(b, 'clean.' + key)])
+        .filter(([, val]) => undefined !== val));
+    const cleancfg = (0, CleanUtility_1.makeCleanConfig)(merge([{}, layer(Schema_1.OPTSPEC),
+        struct.clone(layer(cfgopts)), layer(opts)]));
     const cleanctx = { cleancfg };
     (0, CleanUtility_1.cleanAddSensitive)(cleanctx, settings(opts));
-    for (const raw of [...(0, CleanUtility_1.splitvalues)(cfgopts.clean?.values), ...(0, CleanUtility_1.splitvalues)(opts.clean?.values)]) {
+    for (const raw of [...(0, CleanUtility_1.splitvalues)(read(cfgopts, 'clean.values')),
+        ...(0, CleanUtility_1.splitvalues)(read(opts, 'clean.values'))]) {
         (0, CleanUtility_1.cleanAdd)(cleanctx, raw);
     }
     let featureorder = [];
@@ -40,6 +48,17 @@ function makeOptions(ctx) {
         }
         opts = { ...opts, feature: fmap };
     }
+    addSecrets(cleanctx, opts);
+    // Refused before validation: a moved or retired option, naming where it is set now.
+    const refused = (0, OptionUtility_1.refusedOption)(opts);
+    if (null != refused) {
+        const { entry, at } = refused;
+        throw (0, CleanUtility_1.clean)(cleanctx, refused.moved ?
+            ctx.error('option_moved', sdkname + ': the ' + at + ' option has moved: set ' +
+                entry.path + ' instead') :
+            ctx.error('option_retired', sdkname + ': the ' + at + ' option is retired' +
+                ('' === entry.retired ? '' : ': ' + entry.retired)));
+    }
     const fdefaults = featureDefaults(struct, config.feature, opts.feature);
     if (fdefaults !== opts.feature) {
         opts = { ...opts, feature: fdefaults };
@@ -47,9 +66,9 @@ function makeOptions(ctx) {
     // The chosen scheme's auth options sit beneath the caller's, as the primary's do.
     const scheme = authScheme(ctx, cleanctx, config, given, sdkname);
     if (null != scheme?.auth) {
-        cfgopts = { ...cfgopts, auth: scheme.auth };
+        cfgopts = schemeAuth(struct, cfgopts, scheme.auth);
     }
-    const customUtils = opts.utility || {};
+    const customUtils = read(opts, 'utility') || {};
     for (let [key, val] of items(customUtils)) {
         setprop(utility, key, val);
     }
@@ -58,41 +77,49 @@ function makeOptions(ctx) {
     // the module-level `config` singleton would carry one instance's options
     // into the next, and the caller's own maps would be swapped for merge's.
     opts = merge([{}, struct.clone(cfgopts), opts]);
+    addSecrets(cleanctx, opts);
     try {
         opts = validate(opts, givenOptspec(struct, optspec, opts));
     }
     catch (err) {
         throw (0, CleanUtility_1.clean)(cleanctx, err);
     }
-    opts.system = opts.system || {};
-    if (null == opts.system.fetch) {
-        opts.system.fetch = global.fetch;
+    if (null == read(opts, 'system.fetch')) {
+        place(opts, OptionUtility_1.OPTION['system.fetch'].path, global.fetch);
     }
     // Restore the suppression the optspec default would otherwise erase.
     if (authSuppressed) {
-        opts.auth = null;
+        place(opts, OptionUtility_1.OPTION.auth.path, null);
     }
-    const testmode = true === opts.test.active ||
-        true === (opts.feature && opts.feature.test && opts.feature.test.active);
+    const testmode = true === read(opts, 'test.active') ||
+        true === read(opts, 'feature.test.active');
+    const unset = testmode ? undefined : Object.values(OptionUtility_1.OPTION).find((entry) => entry.required && [undefined, null, ''].includes(walk(opts, entry.path)));
+    if (null != unset) {
+        throw (0, CleanUtility_1.clean)(cleanctx, ctx.error('option_required', sdkname + ': the ' + unset.path +
+            ' option is required'));
+    }
     // A server named by the caller gives the base URL, unless the caller gave
     // one, and its own variables' defaults.
-    let server = opts.server;
-    if ('string' === typeof given.server) {
+    const named = read(given, 'server.name');
+    const givenbase = read(given, 'base');
+    let server = read(opts, 'server.name');
+    if ('string' === typeof named) {
         const servers = Array.isArray(config.servers) ? config.servers : [];
-        const named = servers.find((s) => given.server === s.name);
-        if (null == named) {
+        const found = servers.find((s) => named === s.name);
+        if (null == found) {
             throw (0, CleanUtility_1.clean)(cleanctx, ctx.error('server_unknown', sdkname + ": no server is named '" +
-                given.server + "': the API declares " +
+                named + "': the API declares " +
                 (0 === servers.length ? 'none' : servers.map((s) => s.name).join(', '))));
         }
-        if ('string' !== typeof given.base || '' === given.base) {
-            opts.base = named.url;
+        if ('string' !== typeof givenbase || '' === givenbase) {
+            place(opts, OptionUtility_1.OPTION.base.path, found.url);
         }
-        server = named.variables;
+        server = found.variables;
     }
-    if ('string' === typeof opts.base && opts.base.includes('{')) {
+    const base = read(opts, 'base');
+    if ('string' === typeof base && base.includes('{')) {
         const vars = null != server && 'object' === typeof server ? server : {};
-        opts.base = opts.base.replace(/\{([A-Za-z0-9_]+)\}/g, (_m, name) => {
+        place(opts, OptionUtility_1.OPTION.base.path, base.replace(/\{([A-Za-z0-9_]+)\}/g, (_m, name) => {
             let val = vars[name];
             val = 'string' === typeof val ? val : '';
             if ('' === val) {
@@ -100,15 +127,17 @@ function makeOptions(ctx) {
                     return 'test-' + name;
                 }
                 throw new Error(`${sdkname}: the server variable '${name}' is required: ` +
-                    `the API base URL is '${opts.base}' — pass { server: { ${name}: '...' } } ` +
+                    `the API base URL is '${base}' — pass ` +
+                    `${passed(OptionUtility_1.OPTION['server.name'].path, `{ ${name}: '...' }`)} ` +
                     `in the SDK options`);
             }
             return val;
-        });
+        }));
     }
     // An active feature is one this SDK generates or an extend instance carries.
     const generated = Object.keys(config.feature || {}).sort();
-    const extended = (Array.isArray(opts.extend) ? opts.extend : []).map((f) => f?.name);
+    const extend = read(opts, 'extend');
+    const extended = (Array.isArray(extend) ? extend : []).map((f) => f?.name);
     const fmap = null != opts.feature && 'object' === typeof opts.feature ? opts.feature : {};
     const unknown = Object.keys(fmap).sort().find((fname) => true === fmap[fname]?.active && !generated.includes(fname) && !extended.includes(fname));
     if (null != unknown) {
@@ -119,26 +148,29 @@ function makeOptions(ctx) {
     // the client is in test mode, or the secrets feature supplies it later.
     const credential = Array.isArray(scheme?.credential) ? scheme.credential :
         Array.isArray(config.credential) ? config.credential : [];
-    const missing = credential.filter((name) => 'string' !== typeof opts[name] || '' === opts[name]);
+    const missing = credential.filter((path) => 'string' !== typeof walk(opts, path) || '' === walk(opts, path));
     if (0 < missing.length && !authSuppressed && !testmode && !secretsActive(opts)) {
         throw (0, CleanUtility_1.clean)(cleanctx, ctx.error('auth_required', sdkname +
             ': the API requires a credential: set the ' + missing.join(' and ') + ' option' +
             (1 < missing.length ? 's' : '') + ', or, for a client that calls only endpoints ' +
-            'needing no credential, pass auth: null'));
+            'needing no credential, pass ' + OptionUtility_1.OPTION.auth.path + ': null'));
     }
     if (null != scheme && !authSuppressed) {
-        opts.auth.scheme = scheme.name;
-        if ('hmac' === scheme.kind && !testmode && true !== opts.feature?.hmac?.active) {
+        place(opts, OptionUtility_1.OPTION['auth.scheme'].path, scheme.name);
+        if ('hmac' === scheme.kind && !testmode && true !== read(opts, 'feature.hmac.active')) {
             throw (0, CleanUtility_1.clean)(cleanctx, ctx.error('hmac_inactive', sdkname + ": the auth scheme '" +
                 scheme.name + "' signs every request, and the hmac feature that signs " +
-                (generated.includes('hmac') ? 'is not active: set feature.hmac.active, or' :
-                    'is not in this SDK:') + ' choose another scheme with auth.scheme'));
+                (generated.includes('hmac') ? 'is not active: set ' + (0, OptionUtility_1.featurePath)('hmac', 'active') +
+                    ', or' : 'is not in this SDK:') + ' choose another scheme with ' +
+                OptionUtility_1.OPTION['auth.scheme'].path));
         }
     }
     // Names an explicit array order leaves out follow it test-first, then sorted,
     // so the outcome is deterministic and `test` is the base transport of a map.
     {
-        let names = Object.keys(opts.feature || {})
+        // A feature this SDK generates is placed too where its switch sits outside the map.
+        const listed = Object.keys(opts.feature || {});
+        let names = listed.concat(generated.filter((n) => !listed.includes(n) && true === read(opts, 'feature.' + n + '.active')))
             .filter((n) => !featureorder.includes(n)).sort();
         names = names.indexOf('test') < 0
             ? names
@@ -150,28 +182,86 @@ function makeOptions(ctx) {
         }
         featureorder = featureorder.concat(names);
     }
-    opts.__derived__ = {
-        featureorder, testmode,
-        scheme: null == scheme || authSuppressed ? undefined : struct.clone(scheme),
-    };
     // Beside the options, not in them: options() hands them to callers.
     ctx.cleancfg = cleancfg;
     // Again over the merged result: the config's own defaults can carry one.
     (0, CleanUtility_1.cleanAddSensitive)(cleanctx, settings(opts));
+    // Last, once the options are final: each is read here, once, by its path.
+    ctx.optable = (0, OptionUtility_1.makeOptionTable)(opts, {
+        featureorder, testmode,
+        scheme: null == scheme || authSuppressed ? undefined : struct.clone(scheme),
+        allowmethod: (0, OptionUtility_1.allowSet)(read(opts, 'allow.method')),
+        allowop: (0, OptionUtility_1.allowSet)(read(opts, 'allow.op')),
+    });
     return opts;
+}
+// A copy of the config's options with the primary's auth options replaced by
+// the scheme's, each at its option's path.
+function schemeAuth(struct, cfgopts, auth) {
+    const out = struct.clone(cfgopts);
+    place(out, OptionUtility_1.OPTION.auth.path, {});
+    for (const key of SCHEME_AUTH) {
+        place(out, OptionUtility_1.OPTION['auth.' + key].path, auth[key]);
+    }
+    return out;
+}
+// An option's value at its path in a map, by its id.
+function read(map, id) {
+    return walk(map, OptionUtility_1.OPTION[id]?.path ?? id);
+}
+function walk(map, path) {
+    let node = map;
+    for (const key of path.split('.')) {
+        if (null == node || 'object' !== typeof node) {
+            return undefined;
+        }
+        node = node[key];
+    }
+    return node;
+}
+function addSecrets(cleanctx, opts) {
+    for (const entry of SECRETS) {
+        (0, CleanUtility_1.cleanAddSensitive)(cleanctx, walk(opts, entry.path), true);
+    }
+}
+// A value as a caller passes it at a path: `{ a: { b: value } }`.
+function passed(path, value) {
+    return path.split('.').reduceRight((inner, key) => '{ ' + key + ': ' + inner + ' }', value);
+}
+// Sets a value at a path, making the maps on the way; undefined removes it.
+function place(map, path, value) {
+    const keys = path.split('.');
+    let node = map;
+    for (const key of keys.slice(0, -1)) {
+        if (null == node[key] || 'object' !== typeof node[key]) {
+            if (undefined === value) {
+                return;
+            }
+            node[key] = {};
+        }
+        node = node[key];
+    }
+    if (undefined === value) {
+        delete node[keys[keys.length - 1]];
+    }
+    else {
+        node[keys[keys.length - 1]] = value;
+    }
 }
 // The caller's scheme, else the named server's, else the default server's
 // where the caller gave no base, else the primary.
 function authScheme(ctx, cleanctx, config, given, sdkname) {
     const schemes = Array.isArray(config.schemes) ? config.schemes : [];
-    if (null === given.auth || 0 === schemes.length) {
+    if (null === read(given, 'auth') || 0 === schemes.length) {
         return undefined;
     }
     const servers = Array.isArray(config.servers) ? config.servers : [];
-    const server = 'string' === typeof given.server ?
-        servers.find((s) => given.server === s.name) :
-        'string' !== typeof given.base || '' === given.base ? servers[0] : undefined;
-    const asked = given.auth?.scheme;
+    const named = read(given, 'server.name');
+    const givenbase = read(given, 'base');
+    const server = 'string' === typeof named ?
+        servers.find((s) => named === s.name) :
+        'string' !== typeof givenbase || '' === givenbase ? servers[0] : undefined;
+    const asked = read(given, 'auth.scheme');
     const name = 'string' === typeof asked && '' !== asked ? asked : server?.scheme;
     if (null == name || '' === name) {
         return schemes[0];
@@ -192,10 +282,11 @@ function authScheme(ctx, cleanctx, config, given, sdkname) {
     }
     // PrepareAuth places a credential where the primary scheme does, and nowhere else.
     const where = (s) => s?.auth?.in || 'header';
-    if ('hmac' !== found.kind && where(found) !== where({ auth: config.options?.auth })) {
+    const primary = read(config.options, 'auth.in') || 'header';
+    if ('hmac' !== found.kind && where(found) !== primary) {
         throw (0, CleanUtility_1.clean)(cleanctx, ctx.error('scheme_placement', sdkname + ": the auth scheme '" + name +
             "' sends its credential in the " + where(found) + ', and this client places one in the ' +
-            where({ auth: config.options?.auth })));
+            primary));
     }
     return found;
 }
@@ -258,7 +349,8 @@ function optionalEntry(struct, spec) {
         '`$NIL`' === struct.getelem(spec, -1) && struct.ismap(count) &&
         1 === struct.keysof(count).length && 1 === struct.getprop(count, 'min');
 }
-// Registration skips entity blocks, and rbac's rules, keyed by entity and op names.
+// Registration skips entity blocks, rbac's rules, keyed by entity and op names,
+// and the clean settings wherever the model places them.
 function settings(opts) {
     const plain = (b, name) => null != b && 'object' === typeof b && !Array.isArray(b)
         ? { ...b, entity: undefined, ...('rbac' === name ? { rules: undefined } : {}) } : b;
@@ -266,12 +358,19 @@ function settings(opts) {
         : null != opts.feature && 'object' === typeof opts.feature
             ? Object.fromEntries(Object.entries(opts.feature).map(([k, v]) => [k, plain(v, k)]))
             : opts.feature;
-    return { ...opts, clean: undefined, __derived__: undefined, entity: undefined,
-        test: plain(opts.test), feature };
+    const skip = ['clean', ...CLEAN.map((key) => OptionUtility_1.OPTION['clean.' + key]?.path ?? 'clean.' + key)];
+    return skip.reduce(without, { ...opts, entity: undefined, test: plain(opts.test), feature });
+}
+function without(map, path) {
+    const [key, ...rest] = path.split('.');
+    if (null == map || 'object' !== typeof map || Array.isArray(map) || !(key in map)) {
+        return map;
+    }
+    return { ...map, [key]: 0 === rest.length ? undefined : without(map[key], rest.join('.')) };
 }
 // The secrets feature supplies the credential at the transport, after the
 // construction check and the auth step.
 function secretsActive(options) {
-    return true === (options?.feature && options.feature.secrets && options.feature.secrets.active);
+    return (0, OptionUtility_1.secretsActive)({ options });
 }
 //# sourceMappingURL=MakeOptionsUtility.js.map

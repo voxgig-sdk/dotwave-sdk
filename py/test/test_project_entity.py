@@ -35,7 +35,7 @@ class TestProjectEntity:
         if "validate" not in (shared_config().get("feature") or {}):
             pytest.skip("feature not present in this SDK: validate")
         client = DotwaveSDK.test(
-            None, {"feature": {"validate": {"active": True}}})
+            None, runner.at_path({"feature": {"validate": {"active": True}}}))
         with pytest.raises(Exception) as err:
             client.Project(None).load({"account_id": 1}, None)
         assert "validate_failed" == getattr(err.value, "code", None)
@@ -90,7 +90,7 @@ def _project_basic_setup(extra):
     options = {}
     options["entity"] = entity_data.get("existing")
 
-    client = DotwaveSDK.test(options, extra)
+    client = DotwaveSDK.test(options, runner.at_path(extra))
 
     # Generate idmap via transform.
     idmap = vs.transform(
@@ -132,7 +132,7 @@ def _project_basic_setup(extra):
             },
             extra or {},
         ])
-        client = DotwaveSDK(helpers.to_map(merged_opts))
+        client = DotwaveSDK(runner.at_path(helpers.to_map(merged_opts)))
 
     _live = env.get("DOTWAVE_TEST_LIVE") == "TRUE"
     return {

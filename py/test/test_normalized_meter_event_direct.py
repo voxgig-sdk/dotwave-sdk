@@ -83,7 +83,7 @@ def _normalized_meter_event_direct_setup(mockres):
         merged_opts.update({
             "apikey": env.get("DOTWAVE_APIKEY"),
         })
-        client = DotwaveSDK(merged_opts)
+        client = DotwaveSDK(runner.at_path(merged_opts))
         idmap = env.get("DOTWAVE_TEST_NORMALIZED_METER_EVENT_ENTID")
         return {
             "client": client,
@@ -106,13 +106,13 @@ def _normalized_meter_event_direct_setup(mockres):
             "body": body,
         }, None
 
-    client = DotwaveSDK({
+    client = DotwaveSDK(runner.at_path({
         "auth": None,
         "base": "http://localhost:8080",
         "system": {
             "fetch": mock_fetch,
         },
-    })
+    }))
 
     return {
         "client": client,

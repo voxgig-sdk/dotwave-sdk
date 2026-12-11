@@ -1,0 +1,5 @@
+# Areas
+
+main: kit: area: {
+  chat: { segment: "chat" }
+}

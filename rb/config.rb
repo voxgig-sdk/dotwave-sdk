@@ -476,6 +476,7 @@ module DotwaveConfig
           },
           "relations" => {
             "ancestors" => [],
+            "area" => "$.main.kit.area.chat",
           },
         },
         "model" => {
@@ -600,7 +601,14 @@ module DotwaveConfig
             },
           },
           "relations" => {
-            "ancestors" => [],
+            "ancestors" => [
+              [
+                {
+                  "entity" => "$.main.kit.entity.usage",
+                  "kind" => "segment",
+                },
+              ],
+            ],
           },
         },
         "openapi" => {
@@ -1055,7 +1063,15 @@ module DotwaveConfig
             },
           },
           "relations" => {
-            "ancestors" => [],
+            "ancestors" => [
+              [
+                {
+                  "entity" => "$.main.kit.entity.project",
+                  "kind" => "field",
+                  "via" => "project_id",
+                },
+              ],
+            ],
           },
         },
         "usage" => {

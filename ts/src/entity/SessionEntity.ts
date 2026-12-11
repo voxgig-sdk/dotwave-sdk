@@ -16,13 +16,14 @@ import type {
 
 import type {
   Session,
+  SessionMatch,
   SessionLoadMatch,
   SessionListMatch,
   SessionRemoveMatch,
 } from '../DotwaveTypes'
 
 
-class SessionEntity extends DotwaveEntityBase<Session> {
+class SessionEntity extends DotwaveEntityBase<Session, SessionMatch> {
 
   constructor(client: DotwaveSDK, entopts: any) {
     super(client, entopts)

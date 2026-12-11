@@ -11,21 +11,21 @@ const __1 = require("../../..");
 const ENVPREFIX = 'DOTWAVE_TEST_SECRETS_';
 // Read from the config, never from a probe: an SDK whose config declares no
 // auth places no credential, and these tests assert on the one it places.
-const NOAUTH = null == __1.config.options?.auth ?
+const NOAUTH = null == (0, index_1.atHome)(__1.config.options)?.auth ?
     "this SDK's config declares no auth, so it places no credential" : false;
 // Where the API's scheme signs, each client is pinned to one placing a key.
 const KEYLESS = undefined === (0, index_1.keyed)({}) ? index_1.UNKEYED : false;
 function keyedSdk(sdkopts) {
-    return new index_1.SDK((0, index_1.keyed)(sdkopts));
+    return new index_1.SDK((0, index_1.atPath)((0, index_1.keyed)(sdkopts)));
 }
 function keyedTest(sdkopts) {
-    return index_1.SDK.test({}, (0, index_1.keyed)(sdkopts));
+    return index_1.SDK.test({}, (0, index_1.atPath)((0, index_1.keyed)(sdkopts)));
 }
 // The header the credential travels in: the DEFAULT client's auth.name,
 // lower-cased as prepareAuth sends it. Read from a default client because
 // a test's `auth: null` leaves no name to read.
 const CREDHEADER = (() => {
-    const auth = keyedTest({}).options().auth;
+    const auth = (0, index_1.atHome)(keyedTest({}).options()).auth;
     const name = null == auth ? null : auth.name;
     return 'string' === typeof name && '' !== name ?
         name.toLowerCase() : 'authorization';
@@ -42,7 +42,7 @@ async function prepared(sdkopts) {
 // The form prepareAuth writes, from the DEFAULT client's auth: under Basic the
 // token is the key half of the encoded pair, and a prefix is space-joined.
 const CREDFORM = (() => {
-    const auth = keyedTest({}).options().auth || {};
+    const auth = (0, index_1.atHome)(keyedTest({}).options()).auth || {};
     return { prefix: 'string' === typeof auth.prefix ? auth.prefix : '', basic: true === auth.basic };
 })();
 function credentialIs(header, token, secret) {
@@ -150,7 +150,7 @@ function envchain(extra) {
         node_assert_1.default.equal(fetchdef.headers[CREDHEADER], undefined);
         // The suppression survives option validation rather than being
         // replaced by the optspec's default auth map.
-        node_assert_1.default.equal(sdk.options().auth, null);
+        node_assert_1.default.equal((0, index_1.atHome)(sdk.options()).auth, null);
     });
     (0, node_test_1.test)('active: auth null suppresses an EXPLICIT apikey too', async () => {
         const { fetchdef } = await prepared(Object.assign({ apikey: 'OPTKEY01', auth: null }, envchain()));
@@ -175,7 +175,7 @@ function envchain(extra) {
     (0, node_test_1.test)('active: a miss everywhere leaves the header off', async () => {
         const { sdk, fetchdef } = await prepared(envchain());
         node_assert_1.default.equal(fetchdef.headers[CREDHEADER], undefined);
-        node_assert_1.default.equal(sdk.options().apikey, '');
+        node_assert_1.default.equal((0, index_1.atHome)(sdk.options()).apikey, '');
     });
     (0, node_test_1.test)('active: a provider ERROR is returned by prepare, not thrown', async () => {
         const sdk = keyedTest({
@@ -310,13 +310,13 @@ function envchain(extra) {
     (0, node_test_1.test)('active: entity ops resolve via the PreSpec hook', async () => {
         process.env[ENVPREFIX + 'APIKEY'] = 'ENVKEY02';
         const sdk = keyedTest(envchain());
-        const names = Object.keys(sdk.options().entity || {});
+        const names = Object.keys((0, index_1.atHome)(sdk.options()).entity || {});
         if (0 === names.length) {
             // An SDK with no entities has no PreSpec path to exercise.
             return;
         }
         // Before any op, nothing has been resolved.
-        node_assert_1.default.equal(sdk.options().apikey, '');
+        node_assert_1.default.equal((0, index_1.atHome)(sdk.options()).apikey, '');
         let ran = false;
         for (const one of names) {
             const acc = one.charAt(0).toUpperCase() + one.slice(1);
@@ -344,7 +344,7 @@ function envchain(extra) {
             return;
         }
         node_assert_1.default.equal(sdk._secrets.credential(), 'ENVKEY02', 'the entity op did not resolve the secret through PreSpec');
-        node_assert_1.default.equal(sdk.options().apikey, '', 'the resolved secret was written into the options');
+        node_assert_1.default.equal((0, index_1.atHome)(sdk.options()).apikey, '', 'the resolved secret was written into the options');
     });
 });
 (0, node_test_1.describe)('secrets exchange', { skip: NOAUTH || KEYLESS }, () => {
@@ -1022,7 +1022,7 @@ const AUTHOFF = NOAUTH ? { by: 'config', opts: {} } : { by: 'option', opts: { au
             .some((v) => SECRETS.some((secret) => String(v).includes(secret)));
     }
     async function offsdk(stub, sdkopts, fopts) {
-        const sdk = new index_1.SDK({
+        const sdk = new index_1.SDK((0, index_1.atPath)({
             ...sdkopts,
             ...AUTHOFF.opts,
             base: BASE,
@@ -1034,7 +1034,7 @@ const AUTHOFF = NOAUTH ? { by: 'config', opts: {} } : { by: 'option', opts: { au
                     ...fopts,
                 },
             },
-        });
+        }));
         await sdk.direct({ path: '/thing' });
         sent.push(...stub.api());
         bought += stub.token().length;

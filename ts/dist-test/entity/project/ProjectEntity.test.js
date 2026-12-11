@@ -44,6 +44,7 @@ const live_runner_1 = require("../../live-runner");
 const live_entity_1 = require("../../live-entity");
 const __1 = require("../../..");
 const utility_1 = require("../../utility");
+const index_1 = require("../../utility/index");
 (0, utility_1.loadEnvLocal)(__dirname + '/../../../../.env.local');
 (0, node_test_1.describe)('ProjectEntity', async () => {
     // Per-test live pacing. Delay is read from sdk-test-control.json's
@@ -59,7 +60,7 @@ const utility_1 = require("../../utility");
             t.skip('feature not present in this SDK: validate');
             return;
         }
-        const client = __1.DotwaveSDK.test(undefined, { feature: { validate: { active: true } } });
+        const client = __1.DotwaveSDK.test(undefined, (0, index_1.atPath)({ feature: { validate: { active: true } } }));
         await node_assert_1.default.rejects(client.Project().load({ "account_id": 1 }), (err) => 'validate_failed' === err.code);
     });
     (0, node_test_1.test)('basic', async (t) => {
@@ -101,7 +102,7 @@ function basicSetup(extra) {
     // TODO: need a xlang JSON parse utility in voxgig/struct with better error msgs
     const entityData = JSON.parse(entityDataSource);
     options.entity = entityData.existing;
-    let client = __1.DotwaveSDK.test(options, extra);
+    let client = __1.DotwaveSDK.test(options, (0, index_1.atPath)(extra));
     const struct = client.utility().struct;
     const merge = struct.merge;
     const transform = struct.transform;
@@ -126,7 +127,7 @@ function basicSetup(extra) {
         if (!idmap || Array.isArray(idmap) || typeof idmap !== 'object') {
             throw new Error('Live ENTID must be a JSON object');
         }
-        client = new __1.DotwaveSDK(merge([
+        client = new __1.DotwaveSDK((0, index_1.atPath)(merge([
             // FIRST, so the generated fields below win: sdk-test-control.json's
             // test.client.options adds to the live client, it does not redirect it.
             (0, utility_1.liveClientOptions)(),
@@ -140,7 +141,7 @@ function basicSetup(extra) {
             // while there was nothing in that object; not harmless now.
             extra || {},
             { system: { fetch: transport.fetch } }
-        ]));
+        ])));
     }
     const setup = {
         idmap,

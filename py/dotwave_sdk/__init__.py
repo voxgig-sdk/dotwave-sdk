@@ -4,7 +4,8 @@ from dotwave_sdk.utility.voxgig_struct import voxgig_struct as vs
 from dotwave_sdk.core.utility_type import DotwaveUtility
 from dotwave_sdk.core.spec import DotwaveSpec
 from dotwave_sdk.core import helpers
-from dotwave_sdk.utility.prepare_method import allowed
+from dotwave_sdk.utility.option import (
+    DERIVED, OPTION, allows, feature_option, feature_path, option)
 from dotwave_sdk.utility.param import direct_params
 from dotwave_sdk.utility.result_body import unreadable_body
 from dotwave_sdk.utility.media import header_value, is_binary_response
@@ -48,7 +49,9 @@ class DotwaveSDK:
 
         self.options = utility.make_options(self._rootctx)
 
-        if vs.getpath(self.options, "feature.test.active") is True:
+        rootctx = self._rootctx
+
+        if feature_option(rootctx, "test", "active") is True:
             self.mode = "test"
 
         self._rootctx.options = self.options
@@ -58,44 +61,37 @@ class DotwaveSDK:
         # `test` feature installs the base mock transport and the features
         # whose model declares `transport: 'wrap'` wrap whatever is
         # current, so `test` must be added before them to sit at the base.
-        # Extension feature INSTANCES come from the RAW construction
-        # options - extend is consumed exactly once, here. make_options
-        # strips the key before cloning (vs.clone flattens arbitrary
-        # objects), so self.options never carries the instances.
-        feature_opts = helpers.to_map(vs.getprop(self.options, "feature"))
-        extend = options.get("extend") if isinstance(options, dict) else None
+        # Extension feature INSTANCES are held by the option table as the
+        # caller gave them: make_options keeps them out of self.options, as
+        # vs.clone flattens arbitrary objects.
+        extend = option(rootctx, OPTION.get("extend"))
         if not isinstance(extend, list):
             extend = []
         def fname_of(f):
             return f.get("name") if isinstance(f, dict) else getattr(f, "name", None)
 
-        def is_active(fname):
-            fopts = helpers.to_map((feature_opts or {}).get(fname))
-            return fopts is not None and fopts.get("active") is True
-
         placed = []
-        if feature_opts is not None:
-            featureorder = vs.getpath(self.options, "__derived__.featureorder")
-            if isinstance(featureorder, list):
-                for fname in featureorder:
-                    if is_active(fname):
-                        # An active name with no generated feature class is
-                        # legal when an extend-supplied instance carries that
-                        # name (station's adopt path): the instance takes the
-                        # slot the order gives its name.
-                        carried = None if _has_feature(fname) else next(
-                            (f for f in extend if fname == fname_of(f)), None)
-                        if carried is not None:
-                            placed.append(carried)
-                            utility.feature_add(self._rootctx, carried)
-                            continue
-                        utility.feature_add(self._rootctx, _make_feature(fname))
+        featureorder = option(rootctx, DERIVED["featureorder"])
+        for fname in featureorder if isinstance(featureorder, list) else []:
+            if feature_option(rootctx, fname, "active") is True:
+                # An active name with no generated feature class is
+                # legal when an extend-supplied instance carries that
+                # name (station's adopt path): the instance takes the
+                # slot the order gives its name.
+                carried = None if _has_feature(fname) else next(
+                    (f for f in extend if fname == fname_of(f)), None)
+                if carried is not None:
+                    placed.append(carried)
+                    utility.feature_add(self._rootctx, carried)
+                    continue
+                utility.feature_add(self._rootctx, _make_feature(fname))
 
         # An extend feature is active by its option, else by its own flag.
         def ext_active(f):
-            fopts = helpers.to_map((feature_opts or {}).get(fname_of(f)))
-            if fopts is not None and fopts.get("active") is not None:
-                return fopts.get("active") is True
+            name = fname_of(f)
+            fa = None if name is None else feature_option(rootctx, name, "active")
+            if fa is not None:
+                return fa is True
             own = f.get("active") if isinstance(f, dict) else getattr(f, "active", None)
             return own is True
 
@@ -121,6 +117,10 @@ class DotwaveSDK:
 
     @property
     def options(self):
+        """The options as construction validated them. The client reads each
+        one once, at construction: a change written into this map, or a new map
+        assigned here, changes no request, so build another client for other
+        options."""
         return self._options
 
     @options.setter
@@ -164,7 +164,6 @@ class DotwaveSDK:
         if getattr(self, "_secrets", None) is not None:
             self._secrets.resolve()
 
-        options = self.options
 
         path = vs.getprop(fetchargs, "path") or ""
         if not isinstance(path, str):
@@ -175,11 +174,11 @@ class DotwaveSDK:
             method = "GET"
         method = method.upper()
 
-        allow_method = vs.getpath(options, "allow.method")
-        if not allowed(allow_method, method):
+        if not allows(option(ctx, DERIVED["allowmethod"]), method):
             raise ctx.make_error("spec_method_allow",
-                'Method "' + method +
-                '" not allowed by SDK option allow.method value: "' + str(allow_method) + '"')
+                'Method "' + method + '" not allowed by SDK option ' +
+                OPTION["allow.method"]["path"] + ' value: "' +
+                str(option(ctx, OPTION["allow.method"])) + '"')
 
         params = direct_params(ctx, path, helpers.to_map(vs.getprop(fetchargs, "params")))
         query = helpers.to_map(vs.getprop(fetchargs, "query"))
@@ -188,13 +187,13 @@ class DotwaveSDK:
 
         headers = utility.prepare_headers(ctx)
 
-        base = vs.getprop(options, "base") or ""
+        base = option(ctx, OPTION["base"]) or ""
         if not isinstance(base, str):
             base = ""
-        prefix = vs.getprop(options, "prefix") or ""
+        prefix = option(ctx, OPTION["path.prefix"]) or ""
         if not isinstance(prefix, str):
             prefix = ""
-        suffix = vs.getprop(options, "suffix") or ""
+        suffix = option(ctx, OPTION["path.suffix"]) or ""
         if not isinstance(suffix, str):
             suffix = ""
 
@@ -244,15 +243,16 @@ class DotwaveSDK:
 
     # Is this raw-access op permitted by the SDK's allow.op option?
     def _op_allowed(self, op):
-        return allowed(vs.getpath(self.options, "allow.op"), op)
+        return allows(option(self._rootctx, DERIVED["allowop"]), op)
 
     def _op_denied(self, op):
-        allow_op = vs.getpath(self.options, "allow.op")
+        allow_op = option(self._rootctx, OPTION["allow.op"])
         return {
             "ok": False,
             "err": Exception(
                 "DotwaveSDK: " + op + ": operation not allowed by"
-                ' SDK option allow.op value: "' + str(allow_op) + '"'),
+                " SDK option " + OPTION["allow.op"]["path"] +
+                ' value: "' + str(allow_op) + '"'),
         }
 
     # Ungated request path shared by direct and graphql, each of which checks
@@ -447,7 +447,10 @@ class DotwaveSDK:
             testopts = {}
         testopts["active"] = True
 
-        vs.setpath(sdkopts, "feature.test", testopts)
+        # Each test option goes where the model puts it.
+        vs.setpath(sdkopts, OPTION["feature"]["path"] + ".test", {})
+        for key, val in testopts.items():
+            vs.setpath(sdkopts, feature_path("test", key), val)
 
         sdk = cls(sdkopts)
         sdk.mode = "test"

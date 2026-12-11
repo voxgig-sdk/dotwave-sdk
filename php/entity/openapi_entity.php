@@ -142,7 +142,7 @@ class OpenapiEntity
     }
 
     /**
-     * @param array $args Match filter (any subset of Openapi fields).
+     * @param array $args Match filter (Openapi fields, and path parameters of its routes).
      */
     public function match_set($args): void
     {
@@ -153,7 +153,7 @@ class OpenapiEntity
     }
 
     /**
-     * @return array The current match filter (any subset of Openapi fields).
+     * @return array The current match filter (Openapi fields, and path parameters of its routes).
      */
     public function match_get()
     {

@@ -4,11 +4,13 @@ exports.maxBuffer = maxBuffer;
 exports.readBounded = readBounded;
 exports.readRaw = readRaw;
 const Schema_1 = require("../../Schema");
+const OptionUtility_1 = require("../OptionUtility");
 const BinaryUtility_1 = require("../BinaryUtility");
 const MediaUtility_1 = require("../MediaUtility");
 const TransferUtility_1 = require("../TransferUtility");
+const StructUtility_1 = require("../StructUtility");
 function maxBuffer(ctx) {
-    return (0, TransferUtility_1.numericOption)(ctx.options?.maxBuffer, (0, TransferUtility_1.numericOption)(Schema_1.OPTSPEC?.maxBuffer, 16777216));
+    return (0, TransferUtility_1.numericOption)((0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['limit.buffer']), (0, TransferUtility_1.numericOption)((0, StructUtility_1.getpath)(Schema_1.OPTSPEC, OptionUtility_1.OPTION['limit.buffer'].path), 16777216));
 }
 async function cancel(body) {
     try {
@@ -18,7 +20,7 @@ async function cancel(body) {
 }
 function tooLarge(ctx, code, max, declared) {
     return ctx.error(code, 'response: body ' + (null == declared ? 'is longer than' :
-        'of ' + declared + ' bytes exceeds') + ' maxBuffer (' + max + ' bytes)');
+        'of ' + declared + ' bytes exceeds') + ' ' + OptionUtility_1.OPTION['limit.buffer'].path + ' (' + max + ' bytes)');
 }
 // The whole body, refused past the bound: by its declared length before a
 // byte is read, else by the count as it arrives. A file is held to its

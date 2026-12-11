@@ -21,6 +21,8 @@ class Context {
     config;
     entopts;
     options;
+    // The option table make-options builds; read it through utility/OptionUtility.
+    optable;
     // The clean registry, which holds every registered credential in plain form.
     cleancfg;
     opmap;
@@ -53,6 +55,7 @@ class Context {
         this.config = (0, StructUtility_1.getprop)(ctxmap, 'config', (0, StructUtility_1.getprop)(basectx, 'config'));
         this.entopts = (0, StructUtility_1.getprop)(ctxmap, 'entopts', (0, StructUtility_1.getprop)(basectx, 'entopts'));
         this.options = (0, StructUtility_1.getprop)(ctxmap, 'options', (0, StructUtility_1.getprop)(basectx, 'options'));
+        this.optable = (0, StructUtility_1.getprop)(ctxmap, 'optable', (0, StructUtility_1.getprop)(basectx, 'optable'));
         this.cleancfg = (0, StructUtility_1.getprop)(ctxmap, 'cleancfg', (0, StructUtility_1.getprop)(basectx, 'cleancfg'));
         this.entity = (0, StructUtility_1.getprop)(ctxmap, 'entity', (0, StructUtility_1.getprop)(basectx, 'entity'));
         this.shared = (0, StructUtility_1.getprop)(ctxmap, 'shared', (0, StructUtility_1.getprop)(basectx, 'shared'));

@@ -112,7 +112,7 @@ module Dotwave
       end
     end
 
-    # @return [Hash] the current match filter (any subset of ClientSecret fields)
+    # @return [Hash] the current match filter (ClientSecret fields, and path parameters of its routes)
     def match_get
       @_utility.feature_hook.call(@_entctx, "GetMatch")
       DotwaveStruct.clone(@_match)

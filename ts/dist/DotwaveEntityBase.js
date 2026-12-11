@@ -10,9 +10,9 @@ class DotwaveEntityBase {
     _client;
     _utility;
     _entopts;
-    // `_data`/`_match` hold accreted partial state (they start `{}` and fill in
-    // as ops resolve), so they are `Partial<D>` — the full `D` is only asserted
-    // at the `data()` return boundary.
+    // `_data` holds accreted partial state (it starts `{}` and fills in as ops
+    // resolve), so it is `Partial<D>` — the full `D` is only asserted at the
+    // `data()` return boundary. `M` also takes each route's path parameters.
     _data;
     _match;
     _entctx;

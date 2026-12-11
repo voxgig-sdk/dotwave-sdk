@@ -25,6 +25,7 @@ import {
   makeValid,
   maybeSkipControl,
 } from '../../utility'
+import { atPath, extendedClient } from '../../utility/index'
 
 
 loadEnvLocal(__dirname + '/../../../../.env.local')
@@ -63,7 +64,7 @@ describe('ModelEntity', async () => {
       .stream('list', undefined, { ctrl: { throw: false } })) { }
 
     if (null != (config as any).feature?.rbac) {
-      const denied = DotwaveSDK.test(undefined, { feature: { rbac: { active: true, deny: true } } })
+      const denied = DotwaveSDK.test(undefined, atPath({ feature: { rbac: { active: true, deny: true } } }))
       await assert.rejects(async () => {
         for await (const _item of denied.Model().stream('list')) { }
       }, (err: any) => 'rbac_denied' === err.code)
@@ -80,7 +81,7 @@ describe('ModelEntity', async () => {
 
   test('unexpected', async () => {
     const hook = new FailHook()
-    const client = new DotwaveSDK({ feature: { test: { active: true } }, extend: [hook] })
+    const client = extendedClient({ feature: { test: { active: true } }, extend: [hook] })
     await assert.rejects(client.Model().list(), /hook failed/)
     assert(0 < hook.unexpected)
 
@@ -148,7 +149,7 @@ function basicSetup(extra?: any) {
 
   options.entity = entityData.existing
 
-  let client = DotwaveSDK.test(options, extra)
+  let client = DotwaveSDK.test(options, atPath(extra))
   const struct = client.utility().struct
   const merge = struct.merge
   const transform = struct.transform
@@ -180,7 +181,7 @@ function basicSetup(extra?: any) {
     if (!idmap || Array.isArray(idmap) || typeof idmap !== 'object') {
       throw new Error('Live ENTID must be a JSON object')
     }
-    client = new DotwaveSDK(merge([
+    client = new DotwaveSDK(atPath(merge([
       // FIRST, so the generated fields below win: sdk-test-control.json's
       // test.client.options adds to the live client, it does not redirect it.
       liveClientOptions(),
@@ -194,7 +195,7 @@ function basicSetup(extra?: any) {
       // while there was nothing in that object; not harmless now.
       extra || {},
       { system: { fetch: transport.fetch } }
-    ]))
+    ])))
   }
 
   const setup = {

@@ -20,6 +20,7 @@ declare class Context {
     config: Record<string, any>;
     entopts: Record<string, any>;
     options: Record<string, any>;
+    optable?: any[];
     cleancfg?: any;
     opmap: Record<string, Operation>;
     response?: Response;

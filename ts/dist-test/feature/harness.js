@@ -6,6 +6,7 @@ exports.makeClock = makeClock;
 exports.makeResponse = makeResponse;
 exports.defaultServer = defaultServer;
 const __1 = require("../..");
+const index_1 = require("../utility/index");
 const struct = __1.stdutil.struct;
 // True when this SDK was generated with the named feature.
 function hasFeature(name) {
@@ -73,26 +74,30 @@ function makeClient(spec) {
         cleanAdd: __1.stdutil.cleanAdd,
         fetcher: server,
     };
-    // One clean registry per client, as makeOptions gives a real one, so a value
-    // a feature registers with cleanAdd is masked by every clean after it.
-    const regctx = {
-        utility, options: { feature: { test: { active: true } }, ...(spec.options || {}) },
-        config: { feature: { test: {} } },
-    };
-    const derived = __1.stdutil.makeOptions(regctx).__derived__;
-    const client = {
-        _mode: spec.mode || 'test',
-        _features: [],
-        _options: { base, headers: spec.headers || {}, feature: {}, __derived__: derived },
-        options() { return this._options; },
-        utility() { return utility; },
-    };
     function makeErr(code, msg) {
         const e = new Error(msg);
         e.code = code;
         e.isSdkError = true;
         return e;
     }
+    // One clean registry and option table per client, as makeOptions gives a
+    // real one, so a value a feature registers with cleanAdd is masked by every
+    // clean after it.
+    const regctx = {
+        utility,
+        options: (0, index_1.atPath)({ base, headers: spec.headers || {}, feature: { test: { active: true } },
+            ...(spec.options || {}) }),
+        config: { feature: { test: {} } },
+        error: makeErr,
+    };
+    __1.stdutil.makeOptions(regctx);
+    const client = {
+        _mode: spec.mode || 'test',
+        _features: [],
+        _options: (0, index_1.atPath)({ base, headers: spec.headers || {}, feature: {} }),
+        options() { return this._options; },
+        utility() { return utility; },
+    };
     let idseq = 0;
     const rootShared = new WeakMap();
     function makeCtx(over) {
@@ -102,6 +107,7 @@ function makeClient(spec) {
             client,
             utility,
             options: client._options,
+            optable: regctx.optable,
             cleancfg: regctx.cleancfg,
             out: {},
             ctrl: over.ctrl || {},

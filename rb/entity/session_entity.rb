@@ -112,7 +112,7 @@ module Dotwave
       end
     end
 
-    # @return [Hash] the current match filter (any subset of Session fields)
+    # @return [Hash] the current match filter (Session fields, and path parameters of its routes)
     def match_get
       @_utility.feature_hook.call(@_entctx, "GetMatch")
       DotwaveStruct.clone(@_match)

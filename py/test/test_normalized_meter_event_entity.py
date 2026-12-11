@@ -115,7 +115,7 @@ def _normalized_meter_event_basic_setup(extra):
     options = {}
     options["entity"] = entity_data.get("existing")
 
-    client = DotwaveSDK.test(options, extra)
+    client = DotwaveSDK.test(options, runner.at_path(extra))
 
     # Generate idmap via transform.
     idmap = vs.transform(
@@ -157,7 +157,7 @@ def _normalized_meter_event_basic_setup(extra):
             },
             extra or {},
         ])
-        client = DotwaveSDK(helpers.to_map(merged_opts))
+        client = DotwaveSDK(runner.at_path(helpers.to_map(merged_opts)))
 
     _live = env.get("DOTWAVE_TEST_LIVE") == "TRUE"
     return {

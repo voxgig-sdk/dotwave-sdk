@@ -125,7 +125,7 @@ func openapiDirectSetup(mockres any) *openapiDirectSetupResult {
 		} {
 			mergedOpts[k] = v
 		}
-		client := newClient(mergedOpts)
+		client := newClient(atPath(mergedOpts))
 
 		idmap := map[string]any{}
 		if entidRaw, ok := env["DOTWAVE_TEST_OPENAPI_ENTID"]; ok {
@@ -156,13 +156,13 @@ func openapiDirectSetup(mockres any) *openapiDirectSetupResult {
 		}, nil
 	}
 
-	client := newClient(map[string]any{
+	client := newClient(atPath(map[string]any{
 		"auth": nil,
 		"base": "http://localhost:8080",
 		"system": map[string]any{
 			"fetch": (func(string, map[string]any) (map[string]any, error))(mockFetch),
 		},
-	})
+	}))
 
 	return &openapiDirectSetupResult{client: client, calls: calls, live: false, idmap: map[string]any{}, body: body}
 }

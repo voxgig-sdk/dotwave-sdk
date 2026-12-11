@@ -5,6 +5,7 @@ exports.paramValue = paramValue;
 exports.paramDefault = paramDefault;
 exports.directParams = directParams;
 exports.callArgs = callArgs;
+const OptionUtility_1 = require("./OptionUtility");
 function param(ctx, paramdef) {
     const point = ctx.point;
     const spec = ctx.spec;
@@ -54,7 +55,7 @@ function paramValue(ctx, point, key) {
 // else the API's.
 function paramDefault(ctx, name, orig) {
     const getprop = ctx.utility.struct.getprop;
-    const params = getprop(ctx.options, 'params');
+    const params = (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.params);
     let val = getprop(params, name);
     if (null == val && 'string' === typeof orig && '' !== orig) {
         val = getprop(params, orig);

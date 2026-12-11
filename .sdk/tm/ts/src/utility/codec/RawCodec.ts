@@ -1,13 +1,16 @@
 import { Context } from '../../types'
 import { OPTSPEC } from '../../Schema'
+import { OPTION, option } from '../OptionUtility'
 
 import { isBytes, toBytes } from '../BinaryUtility'
 import { RAW_BODY, headerInteger, headerValue, isStream } from '../MediaUtility'
 import { answeredFile, bodyFailure, lengthFailure, numericOption } from '../TransferUtility'
+import { getpath } from '../StructUtility'
 
 
 function maxBuffer(ctx: Context): number {
-  return numericOption(ctx.options?.maxBuffer, numericOption((OPTSPEC as any)?.maxBuffer, 16777216))
+  return numericOption(option(ctx, OPTION['limit.buffer']),
+    numericOption(getpath(OPTSPEC, OPTION['limit.buffer'].path), 16777216))
 }
 
 
@@ -21,7 +24,7 @@ async function cancel(body: any): Promise<void> {
 
 function tooLarge(ctx: Context, code: string, max: number, declared?: number): Error {
   return ctx.error(code, 'response: body ' + (null == declared ? 'is longer than' :
-    'of ' + declared + ' bytes exceeds') + ' maxBuffer (' + max + ' bytes)')
+    'of ' + declared + ' bytes exceeds') + ' ' + OPTION['limit.buffer'].path + ' (' + max + ' bytes)')
 }
 
 

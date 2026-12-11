@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.makeSpec = makeSpec;
 const types_1 = require("../types");
 const MediaUtility_1 = require("./MediaUtility");
-const PrepareMethodUtility_1 = require("./PrepareMethodUtility");
+const OptionUtility_1 = require("./OptionUtility");
 function makeSpec(ctx) {
     // A PreSpec hook's rejection, which the pipeline raises; ctx.spec stays a spec.
     if (ctx.out.spec instanceof Error) {
@@ -13,7 +13,6 @@ function makeSpec(ctx) {
         return ctx.spec = ctx.out.spec;
     }
     const point = ctx.point;
-    const options = ctx.options;
     const utility = ctx.utility;
     const prepareMethod = utility.prepareMethod;
     const prepareParams = utility.prepareParams;
@@ -23,16 +22,17 @@ function makeSpec(ctx) {
     const preparePath = utility.preparePath;
     const prepareAuth = utility.prepareAuth;
     ctx.spec = new types_1.Spec({
-        base: options.base, // string, URL endpoint base prefix,
-        prefix: options.prefix,
+        base: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION.base), // string, URL endpoint base prefix,
+        prefix: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['path.prefix']),
         parts: point.parts,
-        suffix: options.suffix,
+        suffix: (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['path.suffix']),
         step: 'start',
     });
     ctx.spec.method = prepareMethod(ctx);
-    if (!(0, PrepareMethodUtility_1.allowed)(options.allow.method, ctx.spec.method)) {
+    if (!(0, OptionUtility_1.allows)((0, OptionUtility_1.option)(ctx, OptionUtility_1.DERIVED.allowmethod), ctx.spec.method)) {
         return ctx.error('spec_method_allow', 'Method "' + ctx.spec.method +
-            '" not allowed by SDK option allow.method value: "' + options.allow.method + '"');
+            '" not allowed by SDK option ' + OptionUtility_1.OPTION['allow.method'].path + ' value: "' +
+            (0, OptionUtility_1.option)(ctx, OptionUtility_1.OPTION['allow.method']) + '"');
     }
     ctx.spec.params = prepareParams(ctx);
     ctx.spec.query = prepareQuery(ctx);

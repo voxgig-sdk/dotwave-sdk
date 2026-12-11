@@ -72,7 +72,7 @@ class TestSessionEntity:
         cfg = shared_config()
         if isinstance(cfg.get("feature"), dict) and "streaming" in cfg["feature"]:
             sdk = DotwaveSDK.test(
-                seed, {"feature": {"streaming": {"active": True}}})
+                seed, runner.at_path({"feature": {"streaming": {"active": True}}}))
             got = []
             for item in sdk.Session(None).stream("list", None, None):
                 if isinstance(item, list):
@@ -91,7 +91,7 @@ class TestSessionEntity:
 
         if "rbac" in (shared_config().get("feature") or {}):
             denied = DotwaveSDK.test(
-                None, {"feature": {"rbac": {"active": True, "deny": True}}})
+                None, runner.at_path({"feature": {"rbac": {"active": True, "deny": True}}}))
             with pytest.raises(Exception) as err:
                 list(denied.Session(None).stream("list", None, None))
             assert "rbac_denied" == getattr(err.value, "code", None)
@@ -105,7 +105,7 @@ class TestSessionEntity:
 
     def test_should_fire_pre_unexpected(self):
         hook = _FailHook()
-        client = DotwaveSDK({"feature": {"test": {"active": True}}, "extend": [hook]})
+        client = runner.extended_client({"feature": {"test": {"active": True}}, "extend": [hook]})
         with pytest.raises(Exception, match="hook failed"):
             client.Session(None).list(None, None)
         assert 0 < hook.unexpected
@@ -118,7 +118,7 @@ class TestSessionEntity:
         if "validate" not in (shared_config().get("feature") or {}):
             pytest.skip("feature not present in this SDK: validate")
         client = DotwaveSDK.test(
-            None, {"feature": {"validate": {"active": True}}})
+            None, runner.at_path({"feature": {"validate": {"active": True}}}))
         with pytest.raises(Exception) as err:
             client.Session(None).load({"id": 1}, None)
         assert "validate_failed" == getattr(err.value, "code", None)
@@ -183,7 +183,7 @@ def _session_basic_setup(extra):
     options = {}
     options["entity"] = entity_data.get("existing")
 
-    client = DotwaveSDK.test(options, extra)
+    client = DotwaveSDK.test(options, runner.at_path(extra))
 
     # Generate idmap via transform.
     idmap = vs.transform(
@@ -225,7 +225,7 @@ def _session_basic_setup(extra):
             },
             extra or {},
         ])
-        client = DotwaveSDK(helpers.to_map(merged_opts))
+        client = DotwaveSDK(runner.at_path(helpers.to_map(merged_opts)))
 
     _live = env.get("DOTWAVE_TEST_LIVE") == "TRUE"
     return {

@@ -10,6 +10,7 @@ exports.setMessage = setMessage;
 exports.splitvalues = splitvalues;
 const Schema_1 = require("../Schema");
 const MediaUtility_1 = require("./MediaUtility");
+const StructUtility_1 = require("./StructUtility");
 // Everything that leaves the pipeline passes through clean; inside it data
 // stays raw, so a hook can still read the header it must add to. See
 // docs/explanation/secret-redaction.md.
@@ -39,13 +40,14 @@ function count(val, dflt) {
     return Number.isFinite(n) && 0 <= n ? n : dflt;
 }
 // A context without options (makeError accepts a bare one) still masks by
-// the schema defaults.
+// the schema defaults, read where the option records put them.
 function cleanConfig(ctx) {
     const derived = ctx?.cleancfg;
     if (null != derived) {
         return derived;
     }
-    return makeCleanConfig(Schema_1.OPTSPEC?.clean);
+    return makeCleanConfig(Object.fromEntries(['active', 'keys', 'mask', 'hint', 'min']
+        .map((key) => [key, (0, StructUtility_1.getpath)(Schema_1.OPTSPEC, Schema_1.OPTION['clean.' + key]?.path ?? 'clean.' + key)])));
 }
 function makeCleanConfig(cleanopts) {
     const opts = cleanopts || {};
