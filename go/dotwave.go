@@ -67,9 +67,6 @@ func init() {
 	core.NewClientSecretEntityFunc = func(client *core.DotwaveSDK, entopts map[string]any) core.DotwaveEntityBase {
 		return entity.NewClientSecretEntity(client, entopts)
 	}
-	core.NewCompletionEntityFunc = func(client *core.DotwaveSDK, entopts map[string]any) core.DotwaveEntityBase {
-		return entity.NewCompletionEntity(client, entopts)
-	}
 	core.NewModelEntityFunc = func(client *core.DotwaveSDK, entopts map[string]any) core.DotwaveEntityBase {
 		return entity.NewModelEntity(client, entopts)
 	}

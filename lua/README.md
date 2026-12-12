@@ -267,7 +267,6 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 | `prepare` | `(fetchargs) -> table, err` | Build an HTTP request definition without sending. |
 | `direct` | `(fetchargs) -> table, err` | Build and send an HTTP request. |
 | `ClientSecret` | `(data) -> ClientSecretEntity` | Create a ClientSecret entity instance. |
-| `Completion` | `(data) -> CompletionEntity` | Create a Completion entity instance. |
 | `Model` | `(data) -> ModelEntity` | Create a Model entity instance. |
 | `NormalizedMeterEvent` | `(data) -> NormalizedMeterEventEntity` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi` | `(data) -> OpenapiEntity` | Create an Openapi entity instance. |
@@ -328,22 +327,6 @@ absent when the body is bytes rather than text or the client is in test mode.
 Operations: create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `max_tokens` |  |
-| `messages` |  |
-| `model` |  |
-| `stream` |  |
-| `stream_options` |  |
-| `tool_choice` |  |
-| `tools` |  |
-
-Operations: create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -448,41 +431,6 @@ Create an instance: `local client_secret = client:ClientSecret(nil)`
 
 ```lua
 local client_secret, err = client:ClientSecret():create({
-})
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `local completion = client:Completion(nil)`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `create(data)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `number` |  |
-| `messages` | `table` |  |
-| `model` | `string` |  |
-| `stream` | `boolean` |  |
-| `stream_options` | `any` |  |
-| `tool_choice` | `any` |  |
-| `tools` | `any` |  |
-
-#### Example: Create
-
-```lua
-local completion, err = client:Completion():create({
-  messages = {}, -- table
-  model = "example_model", -- string
-  stream = true, -- boolean
 })
 ```
 

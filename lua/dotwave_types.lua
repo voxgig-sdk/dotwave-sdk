@@ -18,24 +18,6 @@
 ---@field metadata? table
 ---@field session? table
 
----@class Completion
----@field max_tokens? number
----@field messages table
----@field model string
----@field stream boolean
----@field stream_options? any
----@field tool_choice? any
----@field tools? any
-
----@class CompletionCreateData
----@field max_tokens? number
----@field messages table
----@field model string
----@field stream boolean
----@field stream_options? any
----@field tool_choice? any
----@field tools? any
-
 ---@class Model
 
 ---@class ModelListMatch

@@ -233,7 +233,6 @@ class DotwaveConfig
         ],
                 "entity" => [
                     "client_secret" => (object)[],
-                    "completion" => (object)[],
                     "model" => (object)[],
                     "normalized_meter_event" => (object)[],
                     "openapi" => (object)[],
@@ -384,105 +383,6 @@ class DotwaveConfig
           ],
           'relations' => [
             'ancestors' => [],
-          ],
-        ],
-        'completion' => [
-          'fields' => [
-            [
-              'name' => 'max_tokens',
-              'title' => 'Max Tokens',
-              'type' => '`$INTEGER`',
-            ],
-            [
-              'name' => 'messages',
-              'title' => 'Messages',
-              'type' => '`$ARRAY`',
-              'req' => true,
-            ],
-            [
-              'name' => 'model',
-              'title' => 'Model',
-              'type' => '`$STRING`',
-              'req' => true,
-            ],
-            [
-              'name' => 'stream',
-              'title' => 'Stream',
-              'type' => '`$BOOLEAN`',
-              'req' => true,
-            ],
-            [
-              'name' => 'stream_options',
-              'title' => 'Stream Options',
-              'type' => '`$ANY`',
-            ],
-            [
-              'name' => 'tool_choice',
-              'title' => 'Tool Choice',
-              'type' => '`$ANY`',
-            ],
-            [
-              'name' => 'tools',
-              'title' => 'Tools',
-              'type' => '`$ANY`',
-            ],
-          ],
-          'name' => 'completion',
-          'op' => [
-            'create' => [
-              'input' => 'data',
-              'name' => 'create',
-              'points' => [
-                [
-                  'kind' => 'http',
-                  'method' => 'POST',
-                  'orig' => '/v1/chat/completions',
-                  'segments' => [
-                    [
-                      'lit' => 'v1',
-                    ],
-                    [
-                      'lit' => 'chat',
-                    ],
-                    [
-                      'lit' => 'completions',
-                    ],
-                  ],
-                  'parts' => [
-                    'v1',
-                    'chat',
-                    'completions',
-                  ],
-                  'rename' => [],
-                  'transform' => [
-                    'req' => '`reqdata`',
-                    'res' => '`body`',
-                  ],
-                  'args' => [
-                    'header' => [
-                      [
-                        'name' => 'x_api_key',
-                        'orig' => 'x-api-key',
-                        'type' => '`$ANY`',
-                        'kind' => 'header',
-                      ],
-                      [
-                        'name' => 'x_session_affinity',
-                        'orig' => 'X-Session-Affinity',
-                        'type' => '`$ANY`',
-                        'kind' => 'header',
-                      ],
-                    ],
-                  ],
-                  'select' => [],
-                  'credential' => 'required',
-                ],
-              ],
-            ],
-          ],
-          'relations' => [
-            'ancestors' => [],
-            'area' => '$.main.kit.area.chat',
           ],
         ],
         'model' => [

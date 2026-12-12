@@ -455,14 +455,6 @@ func (sdk *DotwaveSDK) ClientSecret(data map[string]any) DotwaveEntityBase {
 }
 
 
-// Completion returns a Completion entity bound to this client.
-// Idiomatic usage: client.Completion(nil).List(nil, nil) or
-// client.Completion(nil).Load(map[string]any{"id": ...}, nil).
-func (sdk *DotwaveSDK) Completion(data map[string]any) DotwaveEntityBase {
-	return NewCompletionEntityFunc(sdk, data)
-}
-
-
 // Model returns a Model entity bound to this client.
 // Idiomatic usage: client.Model(nil).List(nil, nil) or
 // client.Model(nil).Load(map[string]any{"id": ...}, nil).

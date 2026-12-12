@@ -39,12 +39,6 @@ Create a new `ClientSecret` entity instance. Pass `nil` for none.
 Its `active` member is an entity option; any other member starts the
 entity's match, such as a parent path parameter.
 
-#### `Completion(data)`
-
-Create a new `Completion` entity instance. Pass `nil` for none.
-Its `active` member is an entity option; any other member starts the
-entity's match, such as a parent path parameter.
-
 #### `Model(data)`
 
 Create a new `Model` entity instance. Pass `nil` for none.
@@ -177,70 +171,6 @@ Set the entity match criteria.
 #### `make() -> Entity`
 
 Create a new `ClientSecretEntity` instance with the same client and
-options.
-
-#### `get_name() -> string`
-
-Return the entity name.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```lua
-local completion = client:Completion(nil)
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `number` | No |  |
-| `messages` | `table` | Yes |  |
-| `model` | `string` | Yes |  |
-| `stream` | `boolean` | Yes |  |
-| `stream_options` | `any` | No |  |
-| `tool_choice` | `any` | No |  |
-| `tools` | `any` | No |  |
-
-### Operations
-
-#### `create(reqdata, ctrl) -> any, err`
-
-Create a new entity with the given data. Returns the created entity, or `nil` and an error on failure.
-
-```lua
-local result, err = client:Completion():create({
-  messages = --[[ table ]],
-  model = --[[ string ]],
-  stream = --[[ boolean ]],
-})
-```
-
-### Common Methods
-
-#### `data_get() -> table`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set(data)`
-
-Set the entity data.
-
-#### `match_get() -> table`
-
-Get the entity match criteria.
-
-#### `match_set(match)`
-
-Set the entity match criteria.
-
-#### `make() -> Entity`
-
-Create a new `CompletionEntity` instance with the same client and
 options.
 
 #### `get_name() -> string`

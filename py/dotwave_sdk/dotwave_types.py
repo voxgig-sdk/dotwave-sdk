@@ -33,32 +33,6 @@ class ClientSecretCreateData(TypedDict, total=False):
     session: dict
 
 
-class CompletionRequired(TypedDict):
-    messages: list
-    model: str
-    stream: bool
-
-
-class Completion(CompletionRequired, total=False):
-    max_tokens: int
-    stream_options: Any
-    tool_choice: Any
-    tools: Any
-
-
-class CompletionCreateDataRequired(TypedDict):
-    messages: list
-    model: str
-    stream: bool
-
-
-class CompletionCreateData(CompletionCreateDataRequired, total=False):
-    max_tokens: int
-    stream_options: Any
-    tool_choice: Any
-    tools: Any
-
-
 class Model(TypedDict):
     pass
 

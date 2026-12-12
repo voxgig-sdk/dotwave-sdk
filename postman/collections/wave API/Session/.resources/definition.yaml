@@ -23,4 +23,4 @@ description: |-
   | `region` | string | yes |  |
   | `status` | string | yes |  |
   | `usage` | object | yes |  |
-order: 7000
+order: 6000

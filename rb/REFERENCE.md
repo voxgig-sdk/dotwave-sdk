@@ -40,12 +40,6 @@ Create a new `ClientSecret` entity instance. Pass `nil` for none.
 Its `active` member is an entity option; any other member starts the
 entity's match, such as a parent path parameter.
 
-#### `Completion(data = nil)`
-
-Create a new `Completion` entity instance. Pass `nil` for none.
-Its `active` member is an entity option; any other member starts the
-entity's match, such as a parent path parameter.
-
 #### `Model(data = nil)`
 
 Create a new `Model` entity instance. Pass `nil` for none.
@@ -180,70 +174,6 @@ Set the entity match criteria.
 #### `make -> Entity`
 
 Create a new `ClientSecretEntity` instance with the same client and
-options.
-
-#### `get_name -> String`
-
-Return the entity name.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```ruby
-completion = client.Completion
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `Integer` | No |  |
-| `messages` | `Array` | Yes |  |
-| `model` | `String` | Yes |  |
-| `stream` | `Boolean` | Yes |  |
-| `stream_options` | `Object` | No |  |
-| `tool_choice` | `Object` | No |  |
-| `tools` | `Object` | No |  |
-
-### Operations
-
-#### `create(reqdata, ctrl = nil) -> result`
-
-Create a new entity with the given data. Returns the created entity and raises on error.
-
-```ruby
-result = client.Completion.create({
-  "messages" => [], # Array
-  "model" => "example_model", # String
-  "stream" => true, # Boolean
-})
-```
-
-### Common Methods
-
-#### `data_get -> Hash`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set(data)`
-
-Set the entity data.
-
-#### `match_get -> Hash`
-
-Get the entity match criteria.
-
-#### `match_set(match)`
-
-Set the entity match criteria.
-
-#### `make -> Entity`
-
-Create a new `CompletionEntity` instance with the same client and
 options.
 
 #### `get_name -> String`

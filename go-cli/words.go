@@ -78,8 +78,6 @@ func entityFor(client *sdk.DotwaveSDK, name string) (sdk.DotwaveEntityBase, erro
 	switch strings.ToLower(name) {
 	case "client_secret":
 		return client.ClientSecret(nil), nil
-	case "completion":
-		return client.Completion(nil), nil
 	case "model":
 		return client.Model(nil), nil
 	case "normalized_meter_event":

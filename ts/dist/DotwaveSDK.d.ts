@@ -1,5 +1,4 @@
 import { ClientSecretEntity } from './entity/ClientSecretEntity';
-import { CompletionEntity } from './entity/CompletionEntity';
 import { ModelEntity } from './entity/ModelEntity';
 import { NormalizedMeterEventEntity } from './entity/NormalizedMeterEventEntity';
 import { OpenapiEntity } from './entity/OpenapiEntity';
@@ -49,7 +48,6 @@ declare class DotwaveSDK {
     _rawRequest(fetchargs?: any): Promise<DirectResult>;
     graphql(query: string, variables?: any, ctrl?: any): Promise<any>;
     ClientSecret(entopts?: Record<string, any>): ClientSecretEntity;
-    Completion(entopts?: Record<string, any>): CompletionEntity;
     Model(entopts?: Record<string, any>): ModelEntity;
     NormalizedMeterEvent(entopts?: Record<string, any>): NormalizedMeterEventEntity;
     Openapi(entopts?: Record<string, any>): OpenapiEntity;

@@ -54,7 +54,6 @@ class ReadmeExamplesTest < Minitest::Test
   # Entity accessor (client.<Name>) => fixture storage key (lowercase name).
   ENTITIES = {
     "ClientSecret" => "client_secret",
-    "Completion" => "completion",
     "Model" => "model",
     "NormalizedMeterEvent" => "normalized_meter_event",
     "Openapi" => "openapi",

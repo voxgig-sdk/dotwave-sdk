@@ -21,19 +21,16 @@ flowchart LR
   e_usage["Usage"]
   e_normalized_meter_event["NormalizedMeterEvent"]
   e_client_secret["ClientSecret"]
-  e_completion["Completion"]
   e_model["Model"]
   e_openapi["Openapi"]
   e_project -- field --> e_session
   e_usage -- segment --> e_normalized_meter_event
-  e_client_secret ~~~ e_completion
-  e_model ~~~ e_openapi
+  e_client_secret ~~~ e_model
   click e_project href "https://github.com/voxgig-sdk/dotwave-sdk#entity-project"
   click e_session href "https://github.com/voxgig-sdk/dotwave-sdk#entity-session"
   click e_usage href "https://github.com/voxgig-sdk/dotwave-sdk#entity-usage"
   click e_normalized_meter_event href "https://github.com/voxgig-sdk/dotwave-sdk#entity-normalized_meter_event"
   click e_client_secret href "https://github.com/voxgig-sdk/dotwave-sdk#entity-client_secret"
-  click e_completion href "https://github.com/voxgig-sdk/dotwave-sdk#entity-completion"
   click e_model href "https://github.com/voxgig-sdk/dotwave-sdk#entity-model"
   click e_openapi href "https://github.com/voxgig-sdk/dotwave-sdk#entity-openapi"
 ```
@@ -120,15 +117,14 @@ answer the raw export and the LLM usage, both of which the definition leaves unt
 `NormalizedMeterEvent` answers newline-delimited JSON, so it is read as bytes, with
 `client.NormalizedMeterEvent().binary().bytes()`: one JSON object per line.
 
-**Scope.** All 13 operations in .wave's published definition (v1, public beta) are here, as 8
-entities, as the generator read them: no entity was corrected by hand.
+**Scope.** Of the 13 operations in .wave's published definition (v1, public beta), 12 are here,
+as 7 entities, as the generator read them: no entity was corrected by hand. The thirteenth,
+chat completions, is left out for now. .wave answers it only as a server-sent event stream, and
+these clients read JSON, so the call could only fail. .wave's own guide uses the OpenAI SDK for
+chat completions, with the base URL changed.
 
 **Known rough edges.**
 
-- Chat completions does not work yet. `Completion` create sends the request, but .wave answers
-  it only as a server-sent event stream and these clients read JSON, so the call ends in a
-  `response_content_type` error. .wave's own guide uses the OpenAI SDK for chat completions,
-  with the base URL changed.
 - The time window of the usage events (`from`, `to`) is set on the client, as
   `params: { from, to }`: a read of bytes takes no query of its own yet.
 - A model record has no typed fields. The definition gives it two shapes, one for speech
@@ -141,7 +137,7 @@ sends. Every other request was checked against the definition with a local serve
 
 ## Entities, not endpoints
 
-This SDK exposes the API as **8 semantic entities** that you
+This SDK exposes the API as **7 semantic entities** that you
 call directly, instead of assembling URL paths and query strings. See the [Entities](#entities) table below for the full list. Entities are
 **Capitalised** to mark them as the primary surface, each with the operations they
 support (`list`, `load`, `create`, `remove`):
@@ -311,12 +307,11 @@ Then add it to your agent's MCP config (Claude Desktop, Cursor, etc.):
 
 ## Entities
 
-The API exposes 8 entities:
+The API exposes 7 entities:
 
 | Entity | Description | API path |
 | --- | --- | --- |
 | <a id="entity-client_secret"></a>**ClientSecret** | A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session. | `/v1/live/client_secrets` |
-| <a id="entity-completion"></a>**Completion** | A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails. | `/v1/chat/completions` |
 | <a id="entity-model"></a>**Model** | A model the project can open: list them. | `/v1/models` |
 | <a id="entity-normalized_meter_event"></a>**NormalizedMeterEvent** | The project's metered usage events as newline-delimited JSON, read as bytes. | `/v1/usage/normalized-meter-events` |
 | <a id="entity-openapi"></a>**Openapi** | The OpenAPI document of the API itself: load it. It needs no key. | `/v1/openapi.json` |

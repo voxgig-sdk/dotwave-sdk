@@ -10,4 +10,4 @@ description: |-
   | `cost_usd` | number | yes |  |
   | `key` | string | yes |  |
   | `usage` | object | yes |  |
-order: 8000
+order: 7000

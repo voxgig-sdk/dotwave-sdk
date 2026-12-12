@@ -14,4 +14,4 @@ description: |-
   | `limits` | object | yes |  |
   | `name` | string | yes |  |
   | `object` | string | yes |  |
-order: 6000
+order: 5000

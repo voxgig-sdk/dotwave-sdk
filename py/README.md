@@ -268,7 +268,6 @@ Creates a test-mode client with mock transport. Both arguments may be `None`.
 | `prepare` | `(fetchargs) -> dict` | Build an HTTP request definition without sending. Raises on error. |
 | `direct` | `(fetchargs) -> dict` | Build and send an HTTP request. Returns a result dict (branch on `ok`). |
 | `ClientSecret` | `(data) -> ClientSecretEntity` | Create a ClientSecret entity instance. |
-| `Completion` | `(data) -> CompletionEntity` | Create a Completion entity instance. |
 | `Model` | `(data) -> ModelEntity` | Create a Model entity instance. |
 | `NormalizedMeterEvent` | `(data) -> NormalizedMeterEventEntity` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi` | `(data) -> OpenapiEntity` | Create an Openapi entity instance. |
@@ -329,22 +328,6 @@ On error, `ok` is `False` and `err` contains the error value.
 Operations: create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `max_tokens` |  |
-| `messages` |  |
-| `model` |  |
-| `stream` |  |
-| `stream_options` |  |
-| `tool_choice` |  |
-| `tools` |  |
-
-Operations: create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -449,41 +432,6 @@ Create an instance: `client_secret = client.ClientSecret()`
 
 ```python
 client_secret = client.ClientSecret().create({
-})
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `completion = client.Completion()`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `create(data)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `int` |  |
-| `messages` | `list` |  |
-| `model` | `str` |  |
-| `stream` | `bool` |  |
-| `stream_options` | `Any` |  |
-| `tool_choice` | `Any` |  |
-| `tools` | `Any` |  |
-
-#### Example: Create
-
-```python
-completion = client.Completion().create({
-    "messages": [],  # list
-    "model": "example_model",  # str
-    "stream": True,  # bool
 })
 ```
 

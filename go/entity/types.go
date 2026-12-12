@@ -28,28 +28,6 @@ type ClientSecretCreateData struct {
 	Session *map[string]any `json:"session,omitempty"`
 }
 
-// Completion is the typed data model for the completion entity.
-type Completion struct {
-	MaxTokens *int `json:"max_tokens,omitempty"`
-	Messages []any `json:"messages"`
-	Model string `json:"model"`
-	Stream bool `json:"stream"`
-	StreamOptions *any `json:"stream_options,omitempty"`
-	ToolChoice *any `json:"tool_choice,omitempty"`
-	Tools *any `json:"tools,omitempty"`
-}
-
-// CompletionCreateData is the typed request payload for CompletionEntity.CreateTyped.
-type CompletionCreateData struct {
-	MaxTokens *int `json:"max_tokens,omitempty"`
-	Messages []any `json:"messages"`
-	Model string `json:"model"`
-	Stream bool `json:"stream"`
-	StreamOptions *any `json:"stream_options,omitempty"`
-	ToolChoice *any `json:"tool_choice,omitempty"`
-	Tools *any `json:"tools,omitempty"`
-}
-
 // Model is the typed data model for the model entity.
 type Model struct {
 }

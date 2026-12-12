@@ -40,12 +40,6 @@ Create a new `ClientSecretEntity` instance. Pass `null` for none.
 Its `active` member is an entity option; any other member starts the
 entity's match, such as a parent path parameter.
 
-#### `Completion($data = null)`
-
-Create a new `CompletionEntity` instance. Pass `null` for none.
-Its `active` member is an entity option; any other member starts the
-entity's match, such as a parent path parameter.
-
 #### `Model($data = null)`
 
 Create a new `ModelEntity` instance. Pass `null` for none.
@@ -179,70 +173,6 @@ Set the entity match criteria.
 #### `make(): ClientSecretEntity`
 
 Create a new `ClientSecretEntity` instance with the same client and
-options.
-
-#### `get_name(): string`
-
-Return the entity name.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```php
-$completion = $client->Completion();
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `int` | No |  |
-| `messages` | `array` | Yes |  |
-| `model` | `string` | Yes |  |
-| `stream` | `bool` | Yes |  |
-| `stream_options` | `mixed` | No |  |
-| `tool_choice` | `mixed` | No |  |
-| `tools` | `mixed` | No |  |
-
-### Operations
-
-#### `create(array $reqdata, ?array $ctrl = null): mixed`
-
-Create a new entity with the given data. Returns the created entity and throws on error.
-
-```php
-$result = $client->Completion()->create([
-  "messages" => [], // array
-  "model" => "example_model", // string
-  "stream" => true, // bool
-]);
-```
-
-### Common Methods
-
-#### `data_get(): array`
-
-Get the entity data. Returns a copy of the current data.
-
-#### `data_set($data): void`
-
-Set the entity data.
-
-#### `match_get(): array`
-
-Get the entity match criteria.
-
-#### `match_set($match): void`
-
-Set the entity match criteria.
-
-#### `make(): CompletionEntity`
-
-Create a new `CompletionEntity` instance with the same client and
 options.
 
 #### `get_name(): string`

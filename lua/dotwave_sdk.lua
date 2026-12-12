@@ -513,20 +513,6 @@ function DotwaveSDK:ClientSecret(data)
 end
 
 
--- Idiomatic facade: client:Completion():list() / client:Completion():load({ id = ... })
--- Entity access is capitalised (PascalCase) for parity with the other SDKs.
-function DotwaveSDK:Completion(data)
-  local EntityMod = require("entity.completion_entity")
-  if data == nil then
-    if self._completion == nil then
-      self._completion = EntityMod.new(self, nil)
-    end
-    return self._completion
-  end
-  return EntityMod.new(self, data)
-end
-
-
 -- Idiomatic facade: client:Model():list() / client:Model():load({ id = ... })
 -- Entity access is capitalised (PascalCase) for parity with the other SDKs.
 function DotwaveSDK:Model(data)

@@ -166,7 +166,6 @@ declare class Config {
         };
         entity: {
             client_secret: {};
-            completion: {};
             model: {};
             normalized_meter_event: {};
             openapi: {};
@@ -276,54 +275,6 @@ declare class Config {
             };
             relations: {
                 ancestors: never[];
-            };
-        };
-        completion: {
-            fields: ({
-                name: string;
-                title: string;
-                type: string;
-                req?: undefined;
-            } | {
-                name: string;
-                title: string;
-                type: string;
-                req: boolean;
-            })[];
-            name: string;
-            op: {
-                create: {
-                    input: string;
-                    name: string;
-                    points: {
-                        kind: string;
-                        method: string;
-                        orig: string;
-                        segments: {
-                            lit: string;
-                        }[];
-                        parts: string[];
-                        rename: {};
-                        transform: {
-                            req: string;
-                            res: string;
-                        };
-                        args: {
-                            header: {
-                                name: string;
-                                orig: string;
-                                type: string;
-                                kind: string;
-                            }[];
-                        };
-                        select: {};
-                        credential: string;
-                    }[];
-                };
-            };
-            relations: {
-                ancestors: never[];
-                area: string;
             };
         };
         model: {

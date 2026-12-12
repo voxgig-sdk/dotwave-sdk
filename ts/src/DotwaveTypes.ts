@@ -34,37 +34,6 @@ export interface ClientSecretCreateData {
   [action: string]: any
 }
 
-export interface Completion {
-  max_tokens?: number
-  messages: any[]
-  model: string
-  stream: boolean
-  stream_options?: any
-  tool_choice?: any
-  tools?: any
-}
-
-// What match() holds: a field of the record or a path parameter of a route.
-export interface CompletionMatch {
-  max_tokens?: number
-  messages?: any[]
-  model?: string
-  stream?: boolean
-  stream_options?: any
-  tool_choice?: any
-  tools?: any
-}
-
-export interface CompletionCreateData {
-  max_tokens?: number
-  messages: any[]
-  model: string
-  stream: boolean
-  stream_options?: any
-  tool_choice?: any
-  tools?: any
-}
-
 export interface Model {
 }
 

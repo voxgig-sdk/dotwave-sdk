@@ -95,7 +95,7 @@ make build-all   # linux/darwin/windows x amd64/arm64, under dist/<os>-<arch>/
 ### Discover the available entities
 
 `/help` in the REPL lists the entities a word runs on, as [Entities](#entities)
-below does — this SDK exposes 8 entities.
+below does — this SDK exposes 7 entities.
 
 ### Install with go install
 
@@ -172,7 +172,7 @@ The entities a word runs on, each with its words:
 | `session` | `list`, `load` |
 | `usage` | `list` |
 
-The SDK's other entities, `client_secret`, `completion` and `normalized_meter_event`, have no list, load or update.
+The SDK's other entities, `client_secret` and `normalized_meter_event`, have no list, load or update.
 
 ## Explanation
 

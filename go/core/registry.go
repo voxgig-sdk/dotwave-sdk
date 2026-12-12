@@ -24,8 +24,6 @@ var NewTimeoutFeatureFunc func() Feature
 
 var NewClientSecretEntityFunc func(client *DotwaveSDK, entopts map[string]any) DotwaveEntityBase
 
-var NewCompletionEntityFunc func(client *DotwaveSDK, entopts map[string]any) DotwaveEntityBase
-
 var NewModelEntityFunc func(client *DotwaveSDK, entopts map[string]any) DotwaveEntityBase
 
 var NewNormalizedMeterEventEntityFunc func(client *DotwaveSDK, entopts map[string]any) DotwaveEntityBase

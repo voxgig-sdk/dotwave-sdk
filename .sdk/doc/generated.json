@@ -24,7 +24,6 @@
     "SUMMARY.md",
     "docs/.nojekyll",
     "docs/api/client_secret.html",
-    "docs/api/completion.html",
     "docs/api/index.html",
     "docs/api/model.html",
     "docs/api/normalized_meter_event.html",

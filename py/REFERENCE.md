@@ -40,12 +40,6 @@ Create a new `ClientSecretEntity` instance. Pass `None` for none.
 Its `active` member is an entity option; any other member starts the
 entity's match, such as a parent path parameter.
 
-#### `Completion(data=None)`
-
-Create a new `CompletionEntity` instance. Pass `None` for none.
-Its `active` member is an entity option; any other member starts the
-entity's match, such as a parent path parameter.
-
 #### `Model(data=None)`
 
 Create a new `ModelEntity` instance. Pass `None` for none.
@@ -174,69 +168,6 @@ Set the entity match criteria.
 #### `make() -> Entity`
 
 Create a new `ClientSecretEntity` instance with the same options.
-
-#### `get_name() -> str`
-
-Return the entity name.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```python
-completion = client.Completion()
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `int` | No |  |
-| `messages` | `list` | Yes |  |
-| `model` | `str` | Yes |  |
-| `stream` | `bool` | Yes |  |
-| `stream_options` | `Any` | No |  |
-| `tool_choice` | `Any` | No |  |
-| `tools` | `Any` | No |  |
-
-### Operations
-
-#### `create(reqdata, ctrl=None) -> CompletionEntity`
-
-Create a new entity with the given data. Returns the created entity and raises on error.
-
-```python
-result = client.Completion().create({
-    "messages": [],  # list
-    "model": "example_model",  # str
-    "stream": True,  # bool
-})
-```
-
-### Common Methods
-
-#### `data_get() -> dict`
-
-Get the entity data.
-
-#### `data_set(data)`
-
-Set the entity data.
-
-#### `match_get() -> dict`
-
-Get the entity match criteria.
-
-#### `match_set(match)`
-
-Set the entity match criteria.
-
-#### `make() -> Entity`
-
-Create a new `CompletionEntity` instance with the same options.
 
 #### `get_name() -> str`
 

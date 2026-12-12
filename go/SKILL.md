@@ -1,6 +1,6 @@
 ---
 name: dotwave-sdk-go
-description: "Call the .wave API through its generated SDK for Go: build a client, test offline with the mock client, and use its entities (ClientSecret, Completion, Model, NormalizedMeterEvent, Openapi, Project, Session, Usage). Use when writing or changing code that calls this API."
+description: "Call the .wave API through its generated SDK for Go: build a client, test offline with the mock client, and use its entities (ClientSecret, Model, NormalizedMeterEvent, Openapi, Project, Session, Usage). Use when writing or changing code that calls this API."
 ---
 
 # Dotwave SDK for Go
@@ -30,14 +30,6 @@ A short-lived credential that opens one session, so a browser never holds the AP
 | Operation | Method | Route |
 | --- | --- | --- |
 | `create` | POST | `/v1/live/client_secrets` |
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-| Operation | Method | Route |
-| --- | --- | --- |
-| `create` | POST | `/v1/chat/completions` |
 
 ### Model
 

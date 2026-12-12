@@ -82,7 +82,7 @@ const SDK_NAME = 'DotwaveSDK';
 const SDK_ROOT = Path.join(__dirname, '..').split(Path.sep).join('/');
 // A fixture for every entity, so list()/load() resolve offline with no
 // network. Snippet client construction is rewritten to seed this.
-const TEST_SEED = { "entity": { "client_secret": { "test01": { "id": "test01" } }, "completion": { "test01": { "id": "test01" } }, "model": { "test01": { "id": "test01" } }, "normalized_meter_event": { "test01": { "id": "test01" }, "example_id": { "id": "example_id" } }, "openapi": { "test01": { "id": "test01" } }, "project": { "test01": { "id": "test01" } }, "session": { "test01": { "id": "test01" } }, "usage": { "test01": { "id": "test01" } } }, "binary": { "normalized_meter_event": { "example_id": { "$body": { "data": "Example file content.", "type": "application/x-ndjson" } } } } };
+const TEST_SEED = { "entity": { "client_secret": { "test01": { "id": "test01" } }, "model": { "test01": { "id": "test01" } }, "normalized_meter_event": { "test01": { "id": "test01" }, "example_id": { "id": "example_id" } }, "openapi": { "test01": { "id": "test01" } }, "project": { "test01": { "id": "test01" } }, "session": { "test01": { "id": "test01" } }, "usage": { "test01": { "id": "test01" } } }, "binary": { "normalized_meter_event": { "example_id": { "$body": { "data": "Example file content.", "type": "application/x-ndjson" } } } } };
 const SEED_ARG = JSON.stringify(TEST_SEED);
 const SDK_OPTS = undefined;
 const SEEDED_CTOR = SDK_NAME + '.test(' + SEED_ARG +

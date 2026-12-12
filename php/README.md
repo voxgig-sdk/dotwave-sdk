@@ -278,7 +278,6 @@ Creates a test-mode client with mock transport. Both arguments may be `null`.
 | `prepare` | `(array $fetchargs): array` | Build an HTTP request definition without sending. |
 | `direct` | `(array $fetchargs): array` | Build and send an HTTP request. |
 | `ClientSecret` | `($data): ClientSecretEntity` | Create a ClientSecret entity instance. |
-| `Completion` | `($data): CompletionEntity` | Create a Completion entity instance. |
 | `Model` | `($data): ModelEntity` | Create a Model entity instance. |
 | `NormalizedMeterEvent` | `($data): NormalizedMeterEventEntity` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi` | `($data): OpenapiEntity` | Create an Openapi entity instance. |
@@ -339,22 +338,6 @@ On error, `ok` is `false` and `$err` contains the error value.
 Operations: create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `max_tokens` |  |
-| `messages` |  |
-| `model` |  |
-| `stream` |  |
-| `stream_options` |  |
-| `tool_choice` |  |
-| `tools` |  |
-
-Operations: create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -459,41 +442,6 @@ Create an instance: `$client_secret = $client->ClientSecret();`
 
 ```php
 $client_secret = $client->ClientSecret()->create([
-]);
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `$completion = $client->Completion();`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `create(data)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `int` |  |
-| `messages` | `array` |  |
-| `model` | `string` |  |
-| `stream` | `bool` |  |
-| `stream_options` | `mixed` |  |
-| `tool_choice` | `mixed` |  |
-| `tools` | `mixed` |  |
-
-#### Example: Create
-
-```php
-$completion = $client->Completion()->create([
-    "messages" => [], // array
-    "model" => "example_model", // string
-    "stream" => true, // bool
 ]);
 ```
 

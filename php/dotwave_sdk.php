@@ -444,24 +444,6 @@ class DotwaveSDK implements \JsonSerializable
     }
 
 
-    private $_completion = null;
-
-    // Canonical facade: $client->Completion()->list() / ->load(["id" => ...]).
-    // PHP method names are case-insensitive, so lowercase $client->completion()
-    // resolves here too.
-    public function Completion($data = null)
-    {
-        require_once __DIR__ . '/entity/completion_entity.php';
-        if ($data === null) {
-            if ($this->_completion === null) {
-                $this->_completion = new CompletionEntity($this, null);
-            }
-            return $this->_completion;
-        }
-        return new CompletionEntity($this, $data);
-    }
-
-
     private $_model = null;
 
     // Canonical facade: $client->Model()->list() / ->load(["id" => ...]).

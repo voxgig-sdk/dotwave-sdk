@@ -5,12 +5,7 @@
       "desc": ""
     },
     "kit": {
-      "area": {
-        "chat": {
-          "name": "chat",
-          "segment": "chat"
-        }
-      },
+      "area": {},
       "author": {
         "name": "",
         "url": ""
@@ -298,144 +293,6 @@
           },
           "relations": {
             "ancestors": []
-          }
-        },
-        "completion": {
-          "active": true,
-          "alias": {
-            "field": {}
-          },
-          "fields": {
-            "max_tokens": {
-              "a": true,
-              "h": "Max Tokens",
-              "n": "max_tokens",
-              "r": false,
-              "t": "`$INTEGER`"
-            },
-            "messages": {
-              "a": true,
-              "h": "Messages",
-              "n": "messages",
-              "r": true,
-              "t": "`$ARRAY`"
-            },
-            "model": {
-              "a": true,
-              "h": "Model",
-              "n": "model",
-              "r": true,
-              "t": "`$STRING`"
-            },
-            "stream": {
-              "a": true,
-              "h": "Stream",
-              "n": "stream",
-              "r": true,
-              "t": "`$BOOLEAN`"
-            },
-            "stream_options": {
-              "a": true,
-              "h": "Stream Options",
-              "n": "stream_options",
-              "r": false,
-              "t": "`$ANY`"
-            },
-            "tool_choice": {
-              "a": true,
-              "h": "Tool Choice",
-              "n": "tool_choice",
-              "r": false,
-              "t": "`$ANY`",
-              "union": {
-                "branches": 2,
-                "count": 1,
-                "depth": 0
-              }
-            },
-            "tools": {
-              "a": true,
-              "h": "Tools",
-              "n": "tools",
-              "r": false,
-              "t": "`$ANY`"
-            }
-          },
-          "name": "completion",
-          "op": {
-            "create": {
-              "active": true,
-              "input": "data",
-              "name": "create",
-              "points": [
-                {
-                  "a": true,
-                  "bf": [
-                    "max_tokens",
-                    "messages",
-                    "model",
-                    "stream",
-                    "stream_options",
-                    "tool_choice",
-                    "tools"
-                  ],
-                  "co": {
-                    "id": "POST /v1/chat/completions",
-                    "source": "openapi3",
-                    "version": 2
-                  },
-                  "cr": "required",
-                  "g": {
-                    "header": [
-                      {
-                        "a": true,
-                        "explode": false,
-                        "k": "header",
-                        "n": "x_api_key",
-                        "or": "x-api-key",
-                        "r": false,
-                        "style": "simple",
-                        "t": "`$ANY`"
-                      },
-                      {
-                        "a": true,
-                        "explode": false,
-                        "k": "header",
-                        "n": "x_session_affinity",
-                        "or": "X-Session-Affinity",
-                        "r": false,
-                        "style": "simple",
-                        "t": "`$ANY`"
-                      }
-                    ]
-                  },
-                  "k": "http",
-                  "m": "POST",
-                  "o": "/v1/chat/completions",
-                  "q": {},
-                  "r": {},
-                  "s": [
-                    {
-                      "lit": "v1"
-                    },
-                    {
-                      "lit": "chat"
-                    },
-                    {
-                      "lit": "completions"
-                    }
-                  ],
-                  "t": {
-                    "req": "`reqdata`",
-                    "res": "`body`"
-                  }
-                }
-              ]
-            }
-          },
-          "relations": {
-            "ancestors": [],
-            "area": "$.main.kit.area.chat"
           }
         },
         "model": {
@@ -3690,27 +3547,6 @@
             }
           ]
         },
-        "BasicCompletionFlow": {
-          "active": true,
-          "entity": "completion",
-          "key$": "BasicCompletionFlow",
-          "kind": "basic",
-          "name": "BasicCompletionFlow",
-          "param": {},
-          "step": [
-            {
-              "a": true,
-              "d": {},
-              "i": {
-                "ref": "completion_ref01"
-              },
-              "m": {},
-              "o": "create",
-              "s": [],
-              "v": []
-            }
-          ]
-        },
         "BasicModelFlow": {
           "active": true,
           "entity": "model",
@@ -5696,11 +5532,10 @@
         }
       },
       "text": {
-        "about_md": "**Credentials.** .wave issues an API key at signup, prefixed `wk_`, and its console makes more.\nPass it as the `apikey` option; the SDK sends it in the `x-api-key` header. .wave's REST API\ntakes the key there or as `Authorization: Bearer ...`. Its definition models both as optional\nheader parameters on each operation and declares no security scheme, so this SDK declares the\nheader, and which calls need it, in its own model (`.sdk/model/guide/guide.aontu`). The base\nURL is `https://api.dotwave.ai`. The CLI and the MCP server read the key from\n`DOTWAVE_APIKEY`.\n\n```ts\nimport { DotwaveSDK } from '@voxgig-sdk/dotwave-sdk'\n\nconst client = new DotwaveSDK({ apikey: process.env.DOTWAVE_APIKEY })\n\n// The project behind the key: what it may open, and its limits.\nconst project = await client.Project().load()\nconsole.log(project.data().enabled_models, project.data().limits)\n\n// A client secret for one Live session. The browser gets the value and the\n// socket address; the API key stays on the server.\nconst secret = await client.ClientSecret().create({\n  expires_after: { anchor: 'created_at', seconds: 60 },\n  session: { type: 'live', model: 'nemotron-voicechat' },\n  metadata: { room: 'support-42' },\n})\nconst { value, session } = secret.data()\nconsole.log(value, session.live_url)\n\n// Afterwards, the session records: how each ended and what it used.\nconst sessions = await client.Session().list()\nfor (const item of sessions) {\n  console.log(item.data().id, item.data().status, item.data().close_reason, item.data().usage)\n}\n```\n\nA transcription session and the usage it ran up, in Python:\n\n```python\nimport os\nfrom dotwave_sdk import DotwaveSDK\n\nclient = DotwaveSDK({\"apikey\": os.environ.get(\"DOTWAVE_APIKEY\")})\n\n# The models this key can open.\nfor model in client.Model().list():\n    print(model.data_get().get(\"id\"))\n\n# A client secret for one streaming transcription session.\nsecret = client.ClientSecret().create({\n    \"$action\": \"realtime\",\n    \"session\": {\n        \"type\": \"transcription\",\n        \"audio\": {\"input\": {\"transcription\": {\"model\": \"nemotron-asr-streaming\", \"language\": \"pt-BR\"}}},\n    },\n})\nprint(secret.data_get().get(\"value\"))\n\n# What the project used, by model.\nfor group in client.Usage().list({\"group_by\": \"model\"}):\n    record = group.data_get()\n    print(record.get(\"key\"), record.get(\"cost_usd\"))\n```\n\n**Sessions run on a WebSocket, which is not here.** A client secret opens one session: hand its\n`value` and `session.live_url` to the browser, which connects with any WebSocket client.\n`ClientSecret` create makes a secret for a Live session; with `$action: 'realtime'` it makes one\nfor a transcription session. The sockets themselves (`/v1/live/sessions`, `/v1/realtime` and\n`/v1/listen`) are not OpenAPI operations, so the definition holds none of them and neither does\nthis SDK.\n\n**Usage.** `Usage` list groups the totals by day or by model. Its `export` and `llm` actions\nanswer the raw export and the LLM usage, both of which the definition leaves untyped.\n`NormalizedMeterEvent` answers newline-delimited JSON, so it is read as bytes, with\n`client.NormalizedMeterEvent().binary().bytes()`: one JSON object per line.\n\n**Scope.** All 13 operations in .wave's published definition (v1, public beta) are here, as 8\nentities, as the generator read them: no entity was corrected by hand.\n\n**Known rough edges.**\n\n- Chat completions does not work yet. `Completion` create sends the request, but .wave answers\n  it only as a server-sent event stream and these clients read JSON, so the call ends in a\n  `response_content_type` error. .wave's own guide uses the OpenAI SDK for chat completions,\n  with the base URL changed.\n- The time window of the usage events (`from`, `to`) is set on the client, as\n  `params: { from, to }`: a read of bytes takes no query of its own yet.\n- A model record has no typed fields. The definition gives it two shapes, one for speech\n  models and one for text models, and the generator does not merge them.\n\n**Not yet run with a key.** Three calls went to .wave itself. `Openapi` load, the one call\nthat needs no key, read the definition back. `Model` list was refused as `missing_api_key`\nwith no key and as `invalid_api_key` with a made-up one, so .wave reads the header this SDK\nsends. Every other request was checked against the definition with a local server.",
+        "about_md": "**Credentials.** .wave issues an API key at signup, prefixed `wk_`, and its console makes more.\nPass it as the `apikey` option; the SDK sends it in the `x-api-key` header. .wave's REST API\ntakes the key there or as `Authorization: Bearer ...`. Its definition models both as optional\nheader parameters on each operation and declares no security scheme, so this SDK declares the\nheader, and which calls need it, in its own model (`.sdk/model/guide/guide.aontu`). The base\nURL is `https://api.dotwave.ai`. The CLI and the MCP server read the key from\n`DOTWAVE_APIKEY`.\n\n```ts\nimport { DotwaveSDK } from '@voxgig-sdk/dotwave-sdk'\n\nconst client = new DotwaveSDK({ apikey: process.env.DOTWAVE_APIKEY })\n\n// The project behind the key: what it may open, and its limits.\nconst project = await client.Project().load()\nconsole.log(project.data().enabled_models, project.data().limits)\n\n// A client secret for one Live session. The browser gets the value and the\n// socket address; the API key stays on the server.\nconst secret = await client.ClientSecret().create({\n  expires_after: { anchor: 'created_at', seconds: 60 },\n  session: { type: 'live', model: 'nemotron-voicechat' },\n  metadata: { room: 'support-42' },\n})\nconst { value, session } = secret.data()\nconsole.log(value, session.live_url)\n\n// Afterwards, the session records: how each ended and what it used.\nconst sessions = await client.Session().list()\nfor (const item of sessions) {\n  console.log(item.data().id, item.data().status, item.data().close_reason, item.data().usage)\n}\n```\n\nA transcription session and the usage it ran up, in Python:\n\n```python\nimport os\nfrom dotwave_sdk import DotwaveSDK\n\nclient = DotwaveSDK({\"apikey\": os.environ.get(\"DOTWAVE_APIKEY\")})\n\n# The models this key can open.\nfor model in client.Model().list():\n    print(model.data_get().get(\"id\"))\n\n# A client secret for one streaming transcription session.\nsecret = client.ClientSecret().create({\n    \"$action\": \"realtime\",\n    \"session\": {\n        \"type\": \"transcription\",\n        \"audio\": {\"input\": {\"transcription\": {\"model\": \"nemotron-asr-streaming\", \"language\": \"pt-BR\"}}},\n    },\n})\nprint(secret.data_get().get(\"value\"))\n\n# What the project used, by model.\nfor group in client.Usage().list({\"group_by\": \"model\"}):\n    record = group.data_get()\n    print(record.get(\"key\"), record.get(\"cost_usd\"))\n```\n\n**Sessions run on a WebSocket, which is not here.** A client secret opens one session: hand its\n`value` and `session.live_url` to the browser, which connects with any WebSocket client.\n`ClientSecret` create makes a secret for a Live session; with `$action: 'realtime'` it makes one\nfor a transcription session. The sockets themselves (`/v1/live/sessions`, `/v1/realtime` and\n`/v1/listen`) are not OpenAPI operations, so the definition holds none of them and neither does\nthis SDK.\n\n**Usage.** `Usage` list groups the totals by day or by model. Its `export` and `llm` actions\nanswer the raw export and the LLM usage, both of which the definition leaves untyped.\n`NormalizedMeterEvent` answers newline-delimited JSON, so it is read as bytes, with\n`client.NormalizedMeterEvent().binary().bytes()`: one JSON object per line.\n\n**Scope.** Of the 13 operations in .wave's published definition (v1, public beta), 12 are here,\nas 7 entities, as the generator read them: no entity was corrected by hand. The thirteenth,\nchat completions, is left out for now. .wave answers it only as a server-sent event stream, and\nthese clients read JSON, so the call could only fail. .wave's own guide uses the OpenAI SDK for\nchat completions, with the base URL changed.\n\n**Known rough edges.**\n\n- The time window of the usage events (`from`, `to`) is set on the client, as\n  `params: { from, to }`: a read of bytes takes no query of its own yet.\n- A model record has no typed fields. The definition gives it two shapes, one for speech\n  models and one for text models, and the generator does not merge them.\n\n**Not yet run with a key.** Three calls went to .wave itself. `Openapi` load, the one call\nthat needs no key, read the definition back. `Model` list was refused as `missing_api_key`\nwith no key and as `invalid_api_key` with a made-up one, so .wave reads the header this SDK\nsends. Every other request was checked against the definition with a local server.",
         "docs_url": "https://dotwave.ai/docs/",
         "entity_desc": {
           "client_secret": "A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.",
-          "completion": "A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.",
           "model": "A model the project can open: list them.",
           "normalized_meter_event": "The project's metered usage events as newline-delimited JSON, read as bytes.",
           "openapi": "The OpenAPI document of the API itself: load it. It needs no key.",

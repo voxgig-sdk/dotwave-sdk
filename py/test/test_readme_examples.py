@@ -90,7 +90,6 @@ _CLIENT_VARS = ("client", "sdk")
 # The API's capitalised semantic entities -> lowercase fixture key.
 _ENTITIES = {
     "ClientSecret": "client_secret",
-    "Completion": "completion",
     "Model": "model",
     "NormalizedMeterEvent": "normalized_meter_event",
     "Openapi": "openapi",

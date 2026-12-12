@@ -36,7 +36,6 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SDK = exports.binary = exports.DotwaveSDK = exports.DotwaveEntityBase = exports.BinarySource = exports.BaseFeature = exports.sekreto = exports.config = exports.stdutil = void 0;
 const ClientSecretEntity_1 = require("./entity/ClientSecretEntity");
-const CompletionEntity_1 = require("./entity/CompletionEntity");
 const ModelEntity_1 = require("./entity/ModelEntity");
 const NormalizedMeterEventEntity_1 = require("./entity/NormalizedMeterEventEntity");
 const OpenapiEntity_1 = require("./entity/OpenapiEntity");
@@ -328,13 +327,6 @@ class DotwaveSDK {
     ClientSecret(entopts) {
         const self = this;
         return new ClientSecretEntity_1.ClientSecretEntity(self, entopts);
-    }
-    // Entity access: `client.Completion().list()` / `client.Completion().load({ id })`.
-    // The argument holds the entity option `active` and, under any other
-    // name, the match the entity starts with: a parent path parameter.
-    Completion(entopts) {
-        const self = this;
-        return new CompletionEntity_1.CompletionEntity(self, entopts);
     }
     // Entity access: `client.Model().list()` / `client.Model().load({ id })`.
     // The argument holds the entity option `active` and, under any other

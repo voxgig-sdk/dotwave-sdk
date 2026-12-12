@@ -32,7 +32,7 @@ local SDK_MODULE = "dotwave_sdk"
 -- A test-mode client seeded with a fixture for every entity. The constructor
 -- of each runnable snippet is rewritten to this form so the offline mock has
 -- data to return.
-local TEST_SEED = '{ ["entity"] = { ["client_secret"] = { ["test01"] = { ["id"] = "test01" } }, ["completion"] = { ["test01"] = { ["id"] = "test01" } }, ["model"] = { ["test01"] = { ["id"] = "test01" } }, ["normalized_meter_event"] = { ["test01"] = { ["id"] = "test01" }, ["example_id"] = { ["id"] = "example_id" } }, ["openapi"] = { ["test01"] = { ["id"] = "test01" } }, ["project"] = { ["test01"] = { ["id"] = "test01" } }, ["session"] = { ["test01"] = { ["id"] = "test01" } }, ["usage"] = { ["test01"] = { ["id"] = "test01" } } }, ["binary"] = { ["normalized_meter_event"] = { ["example_id"] = { ["$body"] = { ["data"] = "Example file content.", ["type"] = "application/x-ndjson" } } } } }'
+local TEST_SEED = '{ ["entity"] = { ["client_secret"] = { ["test01"] = { ["id"] = "test01" } }, ["model"] = { ["test01"] = { ["id"] = "test01" } }, ["normalized_meter_event"] = { ["test01"] = { ["id"] = "test01" }, ["example_id"] = { ["id"] = "example_id" } }, ["openapi"] = { ["test01"] = { ["id"] = "test01" } }, ["project"] = { ["test01"] = { ["id"] = "test01" } }, ["session"] = { ["test01"] = { ["id"] = "test01" } }, ["usage"] = { ["test01"] = { ["id"] = "test01" } } }, ["binary"] = { ["normalized_meter_event"] = { ["example_id"] = { ["$body"] = { ["data"] = "Example file content.", ["type"] = "application/x-ndjson" } } } } }'
 local TEST_CTOR = "sdk.test(" .. TEST_SEED .. ", {})"
 
 -- The accessors of the entities that are upload sessions.

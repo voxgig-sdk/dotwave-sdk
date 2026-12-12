@@ -152,7 +152,7 @@ failure message (e.g. unknown entity, or an API error).
 ### Entities
 
 Each tool takes as its `entity` argument one of the entities that has its
-operation, of the 8 the SDK has:
+operation, of the 7 the SDK has:
 
 | Tool | Entities |
 |------|----------|

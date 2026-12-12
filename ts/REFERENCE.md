@@ -53,18 +53,6 @@ Create a new `ClientSecret` entity instance.
 
 **Returns:** `ClientSecretEntity` instance.
 
-#### `Completion(data?: object)`
-
-Create a new `Completion` entity instance.
-
-**Parameters:**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `data` | `object` | Entity option `active`; any other member starts the entity's match, such as a parent path parameter. |
-
-**Returns:** `CompletionEntity` instance.
-
 #### `Model(data?: object)`
 
 Create a new `Model` entity instance.
@@ -268,68 +256,6 @@ Get or set the entity match criteria. Works the same as `data()`.
 #### `make()`
 
 Create a new `ClientSecretEntity` instance with the same client and
-options.
-
-#### `client()`
-
-Return the parent `DotwaveSDK` instance.
-
-#### `entopts()`
-
-Return a copy of the entity options.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```ts
-const completion = client.Completion()
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `number` | No |  |
-| `messages` | `any[]` | Yes |  |
-| `model` | `string` | Yes |  |
-| `stream` | `boolean` | Yes |  |
-| `stream_options` | `any` | No |  |
-| `tool_choice` | `any` | No |  |
-| `tools` | `any` | No |  |
-
-### Operations
-
-#### `create(data: object, ctrl?: object)`
-
-Create a new entity with the given data. Resolves to the created entity.
-
-```ts
-const result = await client.Completion().create({
-  messages: [],
-  model: 'example_model',
-  stream: true,
-})
-```
-
-### Common Methods
-
-#### `data(data?: object)`
-
-Get or set the entity data. When called with data, sets the entity's
-internal data and returns the current data. When called without
-arguments, returns a copy of the current data.
-
-#### `match(match?: object)`
-
-Get or set the entity match criteria. Works the same as `data()`.
-
-#### `make()`
-
-Create a new `CompletionEntity` instance with the same client and
 options.
 
 #### `client()`

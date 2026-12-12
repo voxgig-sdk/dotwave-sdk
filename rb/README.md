@@ -270,7 +270,6 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 | `prepare` | `(fetchargs) -> Hash` | Build an HTTP request definition without sending. Raises on error. |
 | `direct` | `(fetchargs) -> Hash` | Build and send an HTTP request. Returns a result hash (`result["ok"]`); does not raise. |
 | `ClientSecret` | `(data) -> ClientSecretEntity` | Create a ClientSecret entity instance. |
-| `Completion` | `(data) -> CompletionEntity` | Create a Completion entity instance. |
 | `Model` | `(data) -> ModelEntity` | Create a Model entity instance. |
 | `NormalizedMeterEvent` | `(data) -> NormalizedMeterEventEntity` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi` | `(data) -> OpenapiEntity` | Create an Openapi entity instance. |
@@ -332,22 +331,6 @@ bytes rather than text or the client is in test mode.
 Operations: create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `max_tokens` |  |
-| `messages` |  |
-| `model` |  |
-| `stream` |  |
-| `stream_options` |  |
-| `tool_choice` |  |
-| `tools` |  |
-
-Operations: create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -452,41 +435,6 @@ Create an instance: `client_secret = client.ClientSecret`
 
 ```ruby
 client_secret = client.ClientSecret.create({
-})
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `completion = client.Completion`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `create(data)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `Integer` |  |
-| `messages` | `Array` |  |
-| `model` | `String` |  |
-| `stream` | `Boolean` |  |
-| `stream_options` | `Object` |  |
-| `tool_choice` | `Object` |  |
-| `tools` | `Object` |  |
-
-#### Example: Create
-
-```ruby
-completion = client.Completion.create({
-  "messages" => [], # Array
-  "model" => "example_model", # String
-  "stream" => true, # Boolean
 })
 ```
 

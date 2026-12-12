@@ -30,30 +30,6 @@ class ClientSecretCreateData
     public ?array $session = null;
 }
 
-/** Completion entity data model. */
-class Completion
-{
-    public ?int $max_tokens = null;
-    public array $messages;
-    public string $model;
-    public bool $stream;
-    public mixed $stream_options = null;
-    public mixed $tool_choice = null;
-    public mixed $tools = null;
-}
-
-/** Request payload for Completion#create. */
-class CompletionCreateData
-{
-    public ?int $max_tokens = null;
-    public array $messages;
-    public string $model;
-    public bool $stream;
-    public mixed $stream_options = null;
-    public mixed $tool_choice = null;
-    public mixed $tools = null;
-}
-
 /** Model entity data model. */
 class Model
 {

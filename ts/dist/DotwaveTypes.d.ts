@@ -19,33 +19,6 @@ export interface ClientSecretCreateData {
     $action?: string;
     [action: string]: any;
 }
-export interface Completion {
-    max_tokens?: number;
-    messages: any[];
-    model: string;
-    stream: boolean;
-    stream_options?: any;
-    tool_choice?: any;
-    tools?: any;
-}
-export interface CompletionMatch {
-    max_tokens?: number;
-    messages?: any[];
-    model?: string;
-    stream?: boolean;
-    stream_options?: any;
-    tool_choice?: any;
-    tools?: any;
-}
-export interface CompletionCreateData {
-    max_tokens?: number;
-    messages: any[];
-    model: string;
-    stream: boolean;
-    stream_options?: any;
-    tool_choice?: any;
-    tools?: any;
-}
 export interface Model {
 }
 export interface ModelMatch {

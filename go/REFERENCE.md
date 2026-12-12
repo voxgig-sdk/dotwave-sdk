@@ -46,12 +46,6 @@ Create a new `ClientSecret` entity instance. Pass `nil` for none.
 Its `active` member is an entity option; any other member starts the
 entity's match, such as a parent path parameter.
 
-#### `Completion(data map[string]any) DotwaveEntityBase`
-
-Create a new `Completion` entity instance. Pass `nil` for none.
-Its `active` member is an entity option; any other member starts the
-entity's match, such as a parent path parameter.
-
 #### `Model(data map[string]any) DotwaveEntityBase`
 
 Create a new `Model` entity instance. Pass `nil` for none.
@@ -183,77 +177,6 @@ Get or set the entity match criteria. Works the same as `Data()`.
 #### `Make() Entity`
 
 Create a new `ClientSecretEntity` instance with the same client and
-options.
-
-#### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`
-
-Run an operation through the pipeline and send its result items on the
-returned channel, which closes when the stream ends. A `StreamItem` holds
-one item in `Item`, or in `Err` the error that ended the stream: the
-error the operation itself would return, sent as the last value. Under
-`throw: false` in `callopts["ctrl"]`, no error is sent.
-
-#### `GetName() string`
-
-Return the entity name.
-
-
----
-
-## CompletionEntity
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-```go
-completion := client.Completion(nil)
-fmt.Println(completion.GetName()) // "completion"
-```
-
-### Fields
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `max_tokens` | `int` | No |  |
-| `messages` | `[]any` | Yes |  |
-| `model` | `string` | Yes |  |
-| `stream` | `bool` | Yes |  |
-| `stream_options` | `any` | No |  |
-| `tool_choice` | `any` | No |  |
-| `tools` | `any` | No |  |
-
-### Operations
-
-#### `Create(reqdata, ctrl map[string]any) (any, error)`
-
-Create a new entity with the given data. Returns the created entity; `err` is non-nil on failure.
-
-```go
-result, err := client.Completion(nil).Create(map[string]any{
-    "messages": []any{},
-    "model": "example_model",
-    "stream": true,
-}, nil)
-if err != nil {
-    panic(err)
-}
-fmt.Println(result.(sdk.Entity).Data())
-```
-
-### Common Methods
-
-#### `Data(args ...any) any`
-
-Get or set the entity data. When called with data, sets the entity's
-internal data and returns the current data. When called without
-arguments, returns a copy of the current data.
-
-#### `Match(args ...any) any`
-
-Get or set the entity match criteria. Works the same as `Data()`.
-
-#### `Make() Entity`
-
-Create a new `CompletionEntity` instance with the same client and
 options.
 
 #### `Stream(action string, args map[string]any, callopts map[string]any) <-chan StreamItem`

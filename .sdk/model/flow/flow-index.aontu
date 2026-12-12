@@ -1,7 +1,6 @@
 # Flows
 
 @"./BasicClientSecretFlow.aontu"
-@"./BasicCompletionFlow.aontu"
 @"./BasicModelFlow.aontu"
 @"./BasicNormalizedMeterEventFlow.aontu"
 @"./BasicOpenapiFlow.aontu"

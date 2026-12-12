@@ -369,13 +369,6 @@ class DotwaveSDK
   end
 
 
-  # Canonical facade: client.Completion.list / client.Completion.load({ "id" => ... })
-  def Completion(data = nil)
-    require_relative 'entity/completion_entity'
-    Dotwave::CompletionEntity.new(self, data)
-  end
-
-
   # Canonical facade: client.Model.list / client.Model.load({ "id" => ... })
   def Model(data = nil)
     require_relative 'entity/model_entity'

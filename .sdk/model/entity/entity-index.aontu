@@ -1,11 +1,9 @@
 # Entity Models
 
 @"./client_secret.aontu"
-@"./completion.aontu"
 @"./model.aontu"
 @"./normalized_meter_event.aontu"
 @"./openapi.aontu"
 @"./project.aontu"
 @"./session.aontu"
 @"./usage.aontu"
-@"../area/area.aontu"

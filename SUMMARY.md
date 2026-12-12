@@ -6,7 +6,7 @@
 
 This guide introduces the API, the client libraries, and the companion tools in this repository. Start with the API capabilities, choose a client for your application, and use the linked reference when you need exact request and response details.
 
-The selected API surface contains 8 entities and 13 HTTP routes. There are 7 SDK targets and 2 companion tools.
+The selected API surface contains 7 entities and 12 HTTP routes. There are 7 SDK targets and 2 companion tools.
 
 An entity groups related API operations. An operation can have several routes with different inputs or authentication requirements. The SDK exposes the entity and its operations using the conventions of the selected language.
 
@@ -15,14 +15,6 @@ An entity groups related API operations. An operation can have several routes wi
 ### [ClientSecret](docs/api/client_secret.html)
 
 A short-lived credential that opens one session, so a browser never holds the API key: make one for a Live session, or with the realtime action one for a streaming transcription session.
-
-Results: Successful Response.
-
-SDK operations: `create`.
-
-### [Completion](docs/api/completion.html)
-
-A chat completion from .wave&#39;s text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
 
 Results: Successful Response.
 
@@ -84,7 +76,6 @@ Use this map to locate a capability. Consult the entity reference before supplyi
 | --- | --- | --- | --- |
 | [ClientSecret](docs/api/client_secret.html) | `create` | `POST /v1/live/client_secrets` | Required |
 | [ClientSecret](docs/api/client_secret.html) | `create` | `POST /v1/realtime/client_secrets` | Required |
-| [Completion](docs/api/completion.html) | `create` | `POST /v1/chat/completions` | Required |
 | [Model](docs/api/model.html) | `list` | `GET /v1/models` | Required |
 | [NormalizedMeterEvent](docs/api/normalized_meter_event.html) | `load` | `GET /v1/usage/normalized-meter-events` | Required |
 | [Openapi](docs/api/openapi.html) | `load` | `GET /v1/openapi.json` | Not required |

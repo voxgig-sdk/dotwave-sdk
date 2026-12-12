@@ -389,12 +389,6 @@ class DotwaveSDK:
         return ClientSecretEntity(self, data)
 
 
-    def Completion(self, data=None) -> "CompletionEntity":
-        """Entity factory: client.Completion().list() / client.Completion().load({"id": ...})."""
-        from dotwave_sdk.entity.completion_entity import CompletionEntity
-        return CompletionEntity(self, data)
-
-
     def Model(self, data=None) -> "ModelEntity":
         """Entity factory: client.Model().list() / client.Model().load({"id": ...})."""
         from dotwave_sdk.entity.model_entity import ModelEntity
@@ -462,7 +456,6 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from dotwave_sdk.entity.client_secret_entity import ClientSecretEntity
-    from dotwave_sdk.entity.completion_entity import CompletionEntity
     from dotwave_sdk.entity.model_entity import ModelEntity
     from dotwave_sdk.entity.normalized_meter_event_entity import NormalizedMeterEventEntity
     from dotwave_sdk.entity.openapi_entity import OpenapiEntity

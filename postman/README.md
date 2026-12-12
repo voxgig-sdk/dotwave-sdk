@@ -29,4 +29,3 @@ values in Postman.
 ## Not in these collections
 
 - `client_secret` `BasicClientSecretFlow`: the flow creates a record it has no route to remove
-- `completion` `BasicCompletionFlow`: the flow creates a record it has no route to remove

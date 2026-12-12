@@ -7,7 +7,6 @@ description: |-
 variables:
   base: https://api.dotwave.ai
   client_secret_id: ""
-  completion_id: ""
   model_id: ""
   normalized_meter_event_id: ""
   openapi_id: ""

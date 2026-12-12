@@ -31,7 +31,7 @@ feature in its own directory (`<lang>/src/feature/<name>/AGENTS.md`).
 Each feature is generated into each SDK target that supports it, and each
 target's guide documents where that target keeps its features.
 
-**Entities** (8): `ClientSecret`, `Completion`, `Model`, `NormalizedMeterEvent`, `Openapi`, `Project`, `Session`, `Usage`.
+**Entities** (7): `ClientSecret`, `Model`, `NormalizedMeterEvent`, `Openapi`, `Project`, `Session`, `Usage`.
 
 ## Generating and updating the SDK
 

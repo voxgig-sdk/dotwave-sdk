@@ -297,7 +297,6 @@ new DotwaveSDK(options?: {
 | `prepare(fetchargs?)` | `Promise<FetchDef>` | Build an HTTP request definition without sending it. |
 | `direct(fetchargs?)` | `Promise<DirectResult>` | Build and send an HTTP request. |
 | `ClientSecret(data?)` | `ClientSecretEntity` | Create a ClientSecret entity instance. |
-| `Completion(data?)` | `CompletionEntity` | Create a Completion entity instance. |
 | `Model(data?)` | `ModelEntity` | Create a Model entity instance. |
 | `NormalizedMeterEvent(data?)` | `NormalizedMeterEventEntity` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi(data?)` | `OpenapiEntity` | Create an Openapi entity instance. |
@@ -391,22 +390,6 @@ The `prepare()` method returns:
 Operations: create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `max_tokens` |  |
-| `messages` |  |
-| `model` |  |
-| `stream` |  |
-| `stream_options` |  |
-| `tool_choice` |  |
-| `tools` |  |
-
-Operations: create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -511,41 +494,6 @@ Create an instance: `const client_secret = client.ClientSecret()`
 
 ```ts
 const client_secret = await client.ClientSecret().create({
-})
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `const completion = client.Completion()`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `create(data)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `number` |  |
-| `messages` | `any[]` |  |
-| `model` | `string` |  |
-| `stream` | `boolean` |  |
-| `stream_options` | `any` |  |
-| `tool_choice` | `any` |  |
-| `tools` | `any` |  |
-
-#### Example: Create
-
-```ts
-const completion = await client.Completion().create({
-  messages: [],
-  model: 'example_model',
-  stream: true,
 })
 ```
 

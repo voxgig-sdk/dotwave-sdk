@@ -297,7 +297,6 @@ Creates a test-mode client with mock transport. Both arguments may be `nil`.
 | `Prepare` | `(fetchargs map[string]any) (map[string]any, error)` | Build an HTTP request definition without sending. |
 | `Direct` | `(fetchargs map[string]any) (map[string]any, error)` | Build and send an HTTP request. |
 | `ClientSecret` | `(data map[string]any) DotwaveEntityBase` | Create a ClientSecret entity instance. |
-| `Completion` | `(data map[string]any) DotwaveEntityBase` | Create a Completion entity instance. |
 | `Model` | `(data map[string]any) DotwaveEntityBase` | Create a Model entity instance. |
 | `NormalizedMeterEvent` | `(data map[string]any) DotwaveEntityBase` | Create a NormalizedMeterEvent entity instance. |
 | `Openapi` | `(data map[string]any) DotwaveEntityBase` | Create an Openapi entity instance. |
@@ -359,22 +358,6 @@ test mode.
 Operations: Create.
 
 API path: `/v1/live/client_secrets`
-
-#### Completion
-
-| Field | Description |
-| --- | --- |
-| `"max_tokens"` |  |
-| `"messages"` |  |
-| `"model"` |  |
-| `"stream"` |  |
-| `"stream_options"` |  |
-| `"tool_choice"` |  |
-| `"tools"` |  |
-
-Operations: Create.
-
-API path: `/v1/chat/completions`
 
 #### Model
 
@@ -479,45 +462,6 @@ Create an instance: `clientSecret := client.ClientSecret(nil)`
 
 ```go
 result, err := client.ClientSecret(nil).Create(map[string]any{
-}, nil)
-if err != nil {
-    panic(err)
-}
-fmt.Println(result.(sdk.Entity).Data()) // the created entity's record
-```
-
-
-### Completion
-
-A chat completion from .wave's text model. The answer is a server-sent event stream, which this SDK does not read yet: the call sends the request and then fails.
-
-Create an instance: `completion := client.Completion(nil)`
-
-#### Operations
-
-| Method | Description |
-| --- | --- |
-| `Create(data, ctrl)` | Create a new entity with the given data. |
-
-#### Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `max_tokens` | `int` |  |
-| `messages` | `[]any` |  |
-| `model` | `string` |  |
-| `stream` | `bool` |  |
-| `stream_options` | `any` |  |
-| `tool_choice` | `any` |  |
-| `tools` | `any` |  |
-
-#### Example: Create
-
-```go
-result, err := client.Completion(nil).Create(map[string]any{
-    "messages": []any{},
-    "model": "example_model",
-    "stream": true,
 }, nil)
 if err != nil {
     panic(err)

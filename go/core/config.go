@@ -211,7 +211,6 @@ func MakeConfig() map[string]any {
 			},
 			"entity": map[string]any{
 				"client_secret": map[string]any{},
-				"completion": map[string]any{},
 				"model": map[string]any{},
 				"normalized_meter_event": map[string]any{},
 				"openapi": map[string]any{},
@@ -362,105 +361,6 @@ func MakeConfig() map[string]any {
 				},
 				"relations": map[string]any{
 					"ancestors": []any{},
-				},
-			},
-			"completion": map[string]any{
-				"fields": []any{
-					map[string]any{
-						"name": "max_tokens",
-						"title": "Max Tokens",
-						"type": "`$INTEGER`",
-					},
-					map[string]any{
-						"name": "messages",
-						"title": "Messages",
-						"type": "`$ARRAY`",
-						"req": true,
-					},
-					map[string]any{
-						"name": "model",
-						"title": "Model",
-						"type": "`$STRING`",
-						"req": true,
-					},
-					map[string]any{
-						"name": "stream",
-						"title": "Stream",
-						"type": "`$BOOLEAN`",
-						"req": true,
-					},
-					map[string]any{
-						"name": "stream_options",
-						"title": "Stream Options",
-						"type": "`$ANY`",
-					},
-					map[string]any{
-						"name": "tool_choice",
-						"title": "Tool Choice",
-						"type": "`$ANY`",
-					},
-					map[string]any{
-						"name": "tools",
-						"title": "Tools",
-						"type": "`$ANY`",
-					},
-				},
-				"name": "completion",
-				"op": map[string]any{
-					"create": map[string]any{
-						"input": "data",
-						"name": "create",
-						"points": []any{
-							map[string]any{
-								"kind": "http",
-								"method": "POST",
-								"orig": "/v1/chat/completions",
-								"segments": []any{
-									map[string]any{
-										"lit": "v1",
-									},
-									map[string]any{
-										"lit": "chat",
-									},
-									map[string]any{
-										"lit": "completions",
-									},
-								},
-								"parts": []any{
-									"v1",
-									"chat",
-									"completions",
-								},
-								"rename": map[string]any{},
-								"transform": map[string]any{
-									"req": "`reqdata`",
-									"res": "`body`",
-								},
-								"args": map[string]any{
-									"header": []any{
-										map[string]any{
-											"name": "x_api_key",
-											"orig": "x-api-key",
-											"type": "`$ANY`",
-											"kind": "header",
-										},
-										map[string]any{
-											"name": "x_session_affinity",
-											"orig": "X-Session-Affinity",
-											"type": "`$ANY`",
-											"kind": "header",
-										},
-									},
-								},
-								"select": map[string]any{},
-								"credential": "required",
-							},
-						},
-					},
-				},
-				"relations": map[string]any{
-					"ancestors": []any{},
-					"area": "$.main.kit.area.chat",
 				},
 			},
 			"model": map[string]any{

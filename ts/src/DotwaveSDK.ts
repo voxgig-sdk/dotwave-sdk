@@ -1,7 +1,6 @@
 // Dotwave TypeScript SDK
 
 import { ClientSecretEntity } from './entity/ClientSecretEntity'
-import { CompletionEntity } from './entity/CompletionEntity'
 import { ModelEntity } from './entity/ModelEntity'
 import { NormalizedMeterEventEntity } from './entity/NormalizedMeterEventEntity'
 import { OpenapiEntity } from './entity/OpenapiEntity'
@@ -378,15 +377,6 @@ if (null != this._secrets) {
   ClientSecret(entopts?: Record<string, any>) {
     const self = this
     return new ClientSecretEntity(self, entopts)
-  }
-
-
-  // Entity access: `client.Completion().list()` / `client.Completion().load({ id })`.
-  // The argument holds the entity option `active` and, under any other
-  // name, the match the entity starts with: a parent path parameter.
-  Completion(entopts?: Record<string, any>) {
-    const self = this
-    return new CompletionEntity(self, entopts)
   }
 
 
