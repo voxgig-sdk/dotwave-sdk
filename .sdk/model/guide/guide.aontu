@@ -35,3 +35,12 @@ guide: entity: usage: path: "/v1/usage": op: list: contract: security: [{ apikey
 guide: entity: usage: path: "/v1/usage/export": op: load: contract: security: [{ apikey: [] }]
 guide: entity: usage: path: "/v1/usage/llm": op: load: contract: security: [{ apikey: [] }]
 guide: entity: openapi: path: "/v1/openapi.json": op: load: contract: security: []
+
+# CHAT COMPLETIONS IS LEFT OUT FOR NOW. .wave answers `/v1/chat/completions`
+# only as a server-sent event stream, and the generated clients read JSON, so
+# the call could only fail (sdkgen #528). It goes back in when the generator
+# reads an event stream: delete this line, give the entity its description
+# again and put it back in the scope paragraph (both in `text.aontu`), and
+# regenerate. Its key requirement above stays, ready for that.
+
+guide: entity: completion: active: false
