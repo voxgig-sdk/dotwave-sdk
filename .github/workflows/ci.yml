@@ -159,11 +159,6 @@ jobs:
         uses: leafo/gh-actions-luarocks@35d062def313a7699a0d513e996bcf4352f05389 # v6
       - if: hashFiles('lua/Makefile') != ''
         run: luarocks install busted
-      # The SDK's transport is LuaSocket, with LuaSec for https, and the suite's
-      # local listener is LuaSocket too: without them the file-read tests cannot
-      # start a listener and the transport tests are left pending.
-      - if: hashFiles('lua/Makefile') != ''
-        run: luarocks install luasocket && luarocks install luasec
       - if: hashFiles('lua/Makefile') != ''
         run: make -C lua test
 

@@ -35,3 +35,12 @@
 {"at":"2026-12-11T20:04:06.234Z","op":"add","items":{"target/py":{"package":"@voxgig/sdkgen","version":"4.71.0"}},"files":{}}
 {"at":"2026-12-11T20:04:19.140Z","op":"add","items":{"target/rb":{"package":"@voxgig/sdkgen","version":"4.71.0"}},"files":{}}
 {"at":"2026-12-11T20:04:26.065Z","op":"add","items":{"target/ts":{"package":"@voxgig/sdkgen","version":"4.71.0"}},"files":{}}
+{"at":"2026-12-12T01:31:05.922Z","op":"add","items":{"feature/debug":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/idempotency":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/metrics":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/paging":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/ratelimit":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/retry":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/secrets":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/test":{"package":"@voxgig/sdkgen","version":"4.72.0"},"feature/timeout":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:11.047Z","op":"add","items":{"target/go":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:17.236Z","op":"add","items":{"target/go-cli":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:23.246Z","op":"add","items":{"target/go-mcp":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:29.811Z","op":"add","items":{"target/lua":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:36.206Z","op":"add","items":{"target/php":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:42.650Z","op":"add","items":{"target/py":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:31:56.510Z","op":"add","items":{"target/rb":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}
+{"at":"2026-12-12T01:32:03.856Z","op":"add","items":{"target/ts":{"package":"@voxgig/sdkgen","version":"4.72.0"}},"files":{}}

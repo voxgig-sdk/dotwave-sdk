@@ -12,7 +12,7 @@ Learn more about Voxgig SDKs at [voxgig.com/sdk](https://voxgig.com/sdk/).
 
 Full documentation for this SDK: [https://voxgig-sdk.github.io/dotwave-sdk/](https://voxgig-sdk.github.io/dotwave-sdk/)
 
-The semantic entities of the .wave API, and the links between them. An arrow's label says where its link appears: `field`, a field holds the other entity's id; `segment`, the entity's path sits under the other's. Select an entity to go to its row in [Entities](#entities).
+The semantic entities of the API are shown in this diagram:
 
 ```mermaid
 flowchart LR
